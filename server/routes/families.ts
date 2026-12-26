@@ -5,7 +5,7 @@ import { LIMITS } from '../../shared/config.ts'
 import { todayIn } from '../../shared/dates.ts'
 import type { FamilyDetail, FamilyMemberCard } from '../../shared/types.ts'
 import { db, schema as s, type Db } from '../db/index.ts'
-import { getAccess, requireFamily, viewGoals } from '../lib/access.ts'
+import { getAccess, personPhotoUrl, requireFamily, viewGoals } from '../lib/access.ts'
 import { requireUser } from '../lib/auth.ts'
 import { newCode } from '../lib/crypto.ts'
 import { badRequest, forbidden, HttpError, notFound } from '../lib/errors.ts'
@@ -99,6 +99,7 @@ export async function familyRoutes(app: FastifyInstance) {
         personId: p.id,
         name: p.name,
         color: p.color,
+        photo: personPhotoUrl(p),
         managed: p.managedBy !== null,
         isOwner: p.userId === f.ownerId,
         isMe: p.userId === u.id,

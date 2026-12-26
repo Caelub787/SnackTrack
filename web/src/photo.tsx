@@ -61,6 +61,12 @@ function PhotoTile({ photo, size = 46 }: { photo: FoodPhoto | null; size?: numbe
 }
 
 const MAX_BYTES = 60_000
+export async function toBase64(blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await blob.arrayBuffer())
+  let text = ''
+  for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  return btoa(text)
+}
 /** Makes a picture small enough to keep, as a JPEG. This also drops where and when it was taken. */
 export async function shrinkPhoto(file: Blob): Promise<string> {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
@@ -75,10 +81,7 @@ export async function shrinkPhoto(file: Blob): Promise<string> {
     g.drawImage(bitmap, 0, 0, c.width, c.height)
     const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/jpeg', quality))
     if (blob && blob.size <= MAX_BYTES) {
-      const bytes = new Uint8Array(await blob.arrayBuffer())
-      let text = ''
-      for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-      return btoa(text)
+      return toBase64(blob)
     }
   }
   throw new Error('too big')

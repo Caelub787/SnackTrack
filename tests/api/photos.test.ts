@@ -146,3 +146,35 @@ describe('photos from people', () => {
     expect((await a.put(`/api/foods/${ref}/photo`, { image: jpeg() })).status).toBe(429)
   })
 })
+
+describe('profile pictures', () => {
+  it('can be set, changed, and removed, and only family sees it', async () => {
+    const a = await signUp(app)
+    const b = await signUp(app)
+    const url = `/api/people/${a.personId}/photo`
+    const mine = async () => (await a.ok(a.get('/api/me'))).person.photo
+    expect(await mine()).toBeNull()
+    const { photo } = await a.ok(a.put(url, { image: jpeg() }))
+    expect(await mine()).toBe(photo)
+    const seen = await a.raw('GET', photo)
+    expect([seen.status, seen.headers['content-type']]).toEqual([200, 'image/jpeg'])
+    // Strangers cannot see it, change it, or take it away.
+    expect((await b.raw('GET', photo)).status).toBe(404)
+    expect((await b.put(url, { image: jpeg() })).status).toBe(404)
+    expect((await b.del(url)).status).toBe(404)
+    // Family can see it, but not change it.
+    const f = await a.ok(a.post('/api/families', { name: 'Home' }))
+    const { code } = await a.ok(a.post(`/api/families/${f.id}/invites`, {}))
+    await b.ok(b.post(`/api/invites/${code}/join`, {}))
+    expect((await b.raw('GET', photo)).status).toBe(200)
+    expect((await b.put(url, { image: jpeg() })).status).toBe(403)
+    expect((await b.ok(b.get(`/api/families/${f.id}`))).members.find((m: any) => m.personId === a.personId).photo).toBe(photo)
+    await a.ok(a.del(url))
+    expect(await mine()).toBeNull()
+    expect((await a.raw('GET', photo)).status).toBe(404)
+  })
+  it('turns away files that are not a JPEG', async () => {
+    const c = await signUp(app)
+    expect((await c.put(`/api/people/${c.personId}/photo`, { image: Buffer.alloc(500, 1).toString('base64') })).status).toBe(400)
+  })
+})

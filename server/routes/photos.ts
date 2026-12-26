@@ -1,15 +1,16 @@
 import { and, eq } from 'drizzle-orm'
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyReply } from 'fastify'
 import { z } from 'zod'
 import { LIMITS } from '../../shared/config.ts'
 import type { FoodPhoto } from '../../shared/nutrition.ts'
 import { db, schema as s } from '../db/index.ts'
 import { loadRaw } from '../food/lookup.ts'
 import { deleteUserPhoto, findOffPhotos, isJpeg, PHOTO_KEY, photoKey, photoRoom, saveUserPhoto, withPhotos } from '../food/photos.ts'
+import { getAccess, personPhotoUrl, requireManage } from '../lib/access.ts'
 import { type AuthUser, requireUser } from '../lib/auth.ts'
 import { badRequest, HttpError, notFound } from '../lib/errors.ts'
 import { limit } from '../lib/limits.ts'
-import { parse, ref } from '../lib/validate.ts'
+import { parse, ref, uuid } from '../lib/validate.ts'
 
 const refParam = z.object({ ref })
 
@@ -21,7 +22,51 @@ async function keyFor(u: AuthUser, foodRef: string) {
   return { food, key }
 }
 
+function readImage(body: unknown): Buffer {
+  const b = parse(z.object({ image: z.string().max(LIMITS.photoMaxBytes * 1.4, 'That photo is too big.').regex(/^[A-Za-z0-9+/]+=*$/, 'That photo could not be read.') }), body)
+  const image = Buffer.from(b.image, 'base64')
+  if (image.length > LIMITS.photoMaxBytes) throw badRequest('That photo is too big.')
+  if (!isJpeg(image)) throw badRequest('That photo could not be read.')
+  return image
+}
+// The link changes when the photo changes, so the phone can keep this copy.
+const sendImage = (reply: FastifyReply, image: Buffer) => reply.header('cache-control', 'private, max-age=31536000, immutable').header('x-content-type-options', 'nosniff').type('image/jpeg').send(image)
+const idParam = z.object({ id: uuid })
+
 export async function photoRoutes(app: FastifyInstance) {
+  /* ---------- profile pictures ---------- */
+  app.put('/api/people/:id/photo', async (req): Promise<{ photo: string | null }> => {
+    const u = requireUser(req)
+    const { person } = await requireManage(u, parse(idParam, req.params).id)
+    const image = readImage(req.body)
+    if (!u.isAdmin) limit(`photo:${u.id}`, LIMITS.photosPerHour, 36e5)
+    if (!(await photoRoom())) throw new HttpError(507, 'full', 'There is no room for more photos right now.')
+    const photoAt = new Date()
+    await db.transaction(async (tx) => {
+      await tx.insert(s.personPhotos).values({ personId: person.id, image }).onConflictDoUpdate({ target: s.personPhotos.personId, set: { image } })
+      await tx.update(s.people).set({ photoAt }).where(eq(s.people.id, person.id))
+    })
+    return { photo: personPhotoUrl({ id: person.id, photoAt }) }
+  })
+  app.delete('/api/people/:id/photo', async (req): Promise<{ photo: null }> => {
+    const u = requireUser(req)
+    const { person } = await requireManage(u, parse(idParam, req.params).id)
+    await db.transaction(async (tx) => {
+      await tx.delete(s.personPhotos).where(eq(s.personPhotos.personId, person.id))
+      await tx.update(s.people).set({ photoAt: null }).where(eq(s.people.id, person.id))
+    })
+    return { photo: null }
+  })
+  /** Only for the person and their family. */
+  app.get('/api/people/:id/photo', async (req, reply) => {
+    const u = requireUser(req)
+    const { person } = await getAccess(u, parse(idParam, req.params).id)
+    const [row] = await db.select({ image: s.personPhotos.image }).from(s.personPhotos).where(eq(s.personPhotos.personId, person.id))
+    if (!row) throw notFound('That photo')
+    return sendImage(reply, row.image)
+  })
+
+  /* ---------- food pictures ---------- */
   /** Looks for pictures on Open Food Facts for foods that were just shown. Answers with the ones we know now. */
   app.post('/api/photos/find', async (req): Promise<{ photos: Record<string, FoodPhoto> }> => {
     const u = requireUser(req)
@@ -36,10 +81,7 @@ export async function photoRoutes(app: FastifyInstance) {
   app.put('/api/foods/:ref/photo', async (req): Promise<{ photo: FoodPhoto }> => {
     const u = requireUser(req)
     const { ref } = parse(refParam, req.params)
-    const b = parse(z.object({ image: z.string().max(LIMITS.photoMaxBytes * 1.4, 'That photo is too big.').regex(/^[A-Za-z0-9+/]+=*$/, 'That photo could not be read.') }), req.body)
-    const image = Buffer.from(b.image, 'base64')
-    if (image.length > LIMITS.photoMaxBytes) throw badRequest('That photo is too big.')
-    if (!isJpeg(image)) throw badRequest('That photo could not be read.')
+    const image = readImage(req.body)
     const { key } = await keyFor(u, ref)
     if (!u.isAdmin) limit(`photo:${u.id}`, LIMITS.photosPerHour, 36e5)
     if (!(await photoRoom())) throw new HttpError(507, 'full', 'There is no room for more photos right now.')
@@ -65,7 +107,6 @@ export async function photoRoutes(app: FastifyInstance) {
     }
     const [row] = await db.select({ image: s.userPhotos.image }).from(s.userPhotos).where(eq(s.userPhotos.key, key))
     if (!row) throw notFound('That photo')
-    // The link changes when the photo changes, so the phone can keep this copy.
-    return reply.header('cache-control', 'private, max-age=31536000, immutable').header('x-content-type-options', 'nosniff').type('image/jpeg').send(row.image)
+    return sendImage(reply, row.image)
   })
 }

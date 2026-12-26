@@ -189,7 +189,7 @@ export function MemberCard({ m, onOpen }: { m: FamilyMemberCard; onOpen: () => v
     <Card tilt className="h-full p-0">
       <button type="button" onClick={onOpen} className="flex h-full w-full flex-col gap-3 rounded-[18px] p-4 text-left">
         <span className="flex w-full items-center gap-3">
-          <Avatar name={m.name} color={m.color} size={52} />
+          <Avatar name={m.name} color={m.color} photo={m.photo} size={52} />
           <span className="min-w-0 flex-1">
             <span className="num block truncate text-[18px]">
               {m.name}
@@ -316,7 +316,7 @@ export function ProfileForm({ familyId, inFamily = [], onDone }: { familyId?: st
           <p className="font-bold">Bring in someone you already look after</p>
           {others.map((p) => (
             <Button key={p.id} look="plain" disabled={busy} onClick={() => void act(() => post(`/api/families/${familyId}/members`, { personId: p.id }))}>
-              <Avatar name={p.name} color={p.color} size={32} /> {p.name}
+              <Avatar name={p.name} color={p.color} photo={p.photo} size={32} /> {p.name}
             </Button>
           ))}
         </div>
@@ -377,7 +377,7 @@ function Manage({ f, onLeave }: { f: FamilyDetail; onLeave: () => void }) {
       <ul className="grid gap-2">
         {f.members.map((m) => (
           <li key={m.personId} className="flex flex-wrap items-center gap-2 rounded-2xl bg-card p-2 pl-3">
-            <Avatar name={m.name} color={m.color} size={38} />
+            <Avatar name={m.name} color={m.color} photo={m.photo} size={38} />
             <span className="min-w-20 flex-1 font-bold">
               {m.name}
               <span className="text-dim block text-[13px]">{m.isOwner ? 'Owner' : m.managed ? 'No login' : 'Member'}</span>

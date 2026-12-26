@@ -9,7 +9,8 @@ import { applyLook, deviceZone, forget, qc, useActive, useMe, useRefresh, useSet
 import { Icon, type IconName } from '../icons.tsx'
 import { stopQueue, usePending } from '../offline.ts'
 import { crunch, setSound } from '../sound.ts'
-import { Alert, Avatar, Button, Card, Choice, Confirm, cx, Field, H2, IconButton, Input, LinkButton, Load, Page, PERSON_COLORS, Sheet, toast, Toggle } from '../ui.tsx'
+import { Alert, Button, Card, Choice, Confirm, cx, Field, H2, IconButton, Input, LinkButton, Load, Page, PERSON_COLORS, Sheet, toast, Toggle } from '../ui.tsx'
+import { ProfilePhoto } from '../profile-photo.tsx'
 import { ProfileForm } from './family.tsx'
 import { FoodSearch } from './search.tsx'
 import type { Me } from '@shared/types.ts'
@@ -205,7 +206,7 @@ function NameForm({ p }: { p: Person }) {
         if (name.trim()) void savePerson(p, { name: name.trim() })
       }}
     >
-      <Avatar name={name || '?'} color={p.color} size={52} />
+      <ProfilePhoto p={p} name={name} />
       <Field label="Name" className="flex-1">
         <Input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} autoComplete="off" />
       </Field>

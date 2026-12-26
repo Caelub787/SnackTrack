@@ -60,11 +60,14 @@ export async function requireFamily(auth: AuthUser, familyId: string) {
   return { ...f, isOwner: f.ownerId === auth.id }
 }
 
+/** The link changes with every new picture, so a phone can keep the one it has. */
+export const personPhotoUrl = (p: Pick<PersonRow, 'id' | 'photoAt'>) => (p.photoAt ? `/api/people/${p.id}/photo?v=${p.photoAt.getTime().toString(36)}` : null)
 export function toPerson(p: PersonRow, auth: AuthUser): Person {
   return {
     id: p.id,
     name: p.name,
     color: p.color,
+    photo: personPhotoUrl(p),
     timeZone: p.timeZone,
     settings: { ...DEFAULT_SETTINGS, ...p.settings },
     shareWeight: p.shareWeight,

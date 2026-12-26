@@ -61,8 +61,11 @@ export const isJpeg = (b: Buffer) => b.length > 100 && b[0] === 0xff && b[1] ===
 
 export async function photoRoom(): Promise<boolean> {
   if (!(await hasRoom())) return false
-  const [r] = await db.select({ b: sql<string>`coalesce(sum(octet_length(${s.userPhotos.image})), 0)` }).from(s.userPhotos)
-  return Number(r!.b) / 1048576 < LIMITS.photosMaxMb
+  const [[a], [b]] = await Promise.all([
+    db.select({ n: sql<string>`coalesce(sum(octet_length(${s.userPhotos.image})), 0)` }).from(s.userPhotos),
+    db.select({ n: sql<string>`coalesce(sum(octet_length(${s.personPhotos.image})), 0)` }).from(s.personPhotos),
+  ])
+  return (Number(a!.n) + Number(b!.n)) / 1048576 < LIMITS.photosMaxMb
 }
 export async function saveUserPhoto(key: string, image: Buffer, userId: string): Promise<FoodPhoto> {
   const at = new Date()

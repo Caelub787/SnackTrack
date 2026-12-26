@@ -224,7 +224,7 @@ function PhoneTop({ me }: { me: Me }) {
         {waiting > 0 && <span className="rounded-full bg-chip-soft px-3 py-1 text-[13px] font-bold text-chip-text">{waiting} to send</span>}
         <NavLink to="/settings" aria-label="Settings" className="grid size-12 place-items-center rounded-2xl">
           <span className="relative">
-            <Avatar name={p.name} color={p.color} size={38} />
+            <Avatar name={p.name} color={p.color} photo={p.photo} size={38} />
             <span className="absolute -right-2 -bottom-1.5 grid size-5 place-items-center rounded-full bg-card text-ink">
               <Icon name="settings" size={15} />
             </span>
@@ -305,7 +305,7 @@ function SideMenu({ me, onHelp }: { me: Me; onHelp: () => void }) {
           <kbd className="border-line num grid size-7 place-items-center rounded-lg border-2">?</kbd> Shortcuts
         </button>
         <NavLink to="/settings" className="hover:bg-soft flex items-center gap-3 rounded-2xl p-2">
-          <Avatar name={p.name} color={p.color} size={40} />
+          <Avatar name={p.name} color={p.color} photo={p.photo} size={40} />
           <span className="min-w-0 truncate font-bold">{p.name}</span>
         </NavLink>
       </div>

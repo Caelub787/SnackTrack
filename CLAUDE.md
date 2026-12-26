@@ -53,6 +53,7 @@ Tests need `TEST_DATABASE_URL` (default `postgres://postgres@localhost:5544/snac
 - `products` and `product_versions`: shared products and fixes. A fix of an Open Food Facts row stores only the changed groups.
 - `private_foods`: "Only change mine".
 - `off_photos`: the link to a product's front picture on Open Food Facts. The picture itself loads from their site. A row with no link means they have none.
+- `person_photos`: profile pictures, only for the person and their family. `people.photo_at` is null when there is none, and makes the link change.
 - `user_photos`: small JPEGs that people took, made small on the phone first. One per barcode (`gtin:<14 digits>`), or per food ref when there is no barcode. A private food's photo is only for its owner.
 - `entries`: the diary. Each one holds a copy of the food, so product edits never change old days. The id is made on the phone, so a resend cannot add it twice.
 - `plans`: food planned for a day. It never counts. Adding it makes an entry with `plan_id`, and while that entry is in the diary the plan is "done". Removing the entry brings the plan back.

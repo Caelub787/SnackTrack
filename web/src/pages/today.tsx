@@ -58,7 +58,7 @@ export function DayScreen({ personId, name, startDate, mine }: { personId: strin
             <div className="flex gap-1" role="group" aria-label="Pick whose diary to use">
               {people.map((x) => (
                 <button key={x.id} type="button" aria-pressed={x.id === personId} aria-label={`Use ${x.name}'s diary`} title={x.name} onClick={() => setWho(x.id)} className={cx('rounded-2xl border-2 p-0.5', x.id === personId ? 'border-brand' : 'border-transparent opacity-60')}>
-                  <Avatar name={x.name} color={x.color} size={40} />
+                  <Avatar name={x.name} color={x.color} photo={x.photo} size={40} />
                 </button>
               ))}
             </div>

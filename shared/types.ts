@@ -34,6 +34,8 @@ export interface Person {
   id: string
   name: string
   color: number
+  /** The link to the profile picture. */
+  photo: string | null
   timeZone: string
   settings: PersonSettings
   shareWeight: boolean
@@ -175,7 +177,7 @@ export interface FoodView {
   /** null means the person has not changed the default. */
   zero: boolean | null
   warnings: WarningResult
-  family: { personId: string; name: string; color: number; warnings: WarningResult }[]
+  family: { personId: string; name: string; color: number; photo: string | null; warnings: WarningResult }[]
   /** A shared version exists under the private one. */
   hasShared: boolean
 }
@@ -196,6 +198,7 @@ export interface FamilyMemberCard {
   personId: string
   name: string
   color: number
+  photo: string | null
   managed: boolean
   isOwner: boolean
   isMe: boolean

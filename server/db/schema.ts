@@ -54,6 +54,8 @@ export const people = pgTable(
     managedBy: uuid('managed_by').references(() => users.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
     color: smallint('color').notNull().default(0),
+    /** When the profile picture was set. Null means there is none. The picture is in `person_photos`. */
+    photoAt: at('photo_at'),
     timeZone: text('time_zone').notNull().default('America/New_York'),
     settings: jsonb('settings').$type<Partial<PersonSettings>>().notNull().default({}),
     shareWeight: boolean('share_weight').notNull().default(true),
@@ -64,6 +66,12 @@ export const people = pgTable(
   },
   (t) => [index('people_managed_by').on(t.managedBy), check('people_one_owner', sql`(${t.userId} is null) <> (${t.managedBy} is null)`)],
 )
+
+/** Profile pictures, small square JPEGs. Kept apart so that loading a person never loads the picture. */
+export const personPhotos = pgTable('person_photos', {
+  personId: uuid('person_id').primaryKey().references(() => people.id, { onDelete: 'cascade' }),
+  image: bytea('image').notNull(),
+})
 
 export const goals = pgTable('goals', {
   personId: uuid('person_id').primaryKey().references(() => people.id, { onDelete: 'cascade' }),

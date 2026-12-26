@@ -415,3 +415,49 @@ test('a recipe can be planned, shopped for, changed, and added to the day', asyn
   await page.goto('/plan')
   await expect(page.locator('[data-planned]').first()).toContainText('In diary')
 })
+
+test('a profile picture can be added, moved into place, and removed', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/settings')
+  await page.getByRole('button', { name: 'Add a profile picture' }).click()
+  // Red on the left, blue on the right.
+  const big = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 2400
+    c.height = 1200
+    const g = c.getContext('2d')!
+    g.fillStyle = '#f00'
+    g.fillRect(0, 0, 1200, 1200)
+    g.fillStyle = '#00f'
+    g.fillRect(1200, 0, 1200, 1200)
+    return c.toDataURL('image/png').split(',')[1]!
+  })
+  await page.locator('[data-profile-input]').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: Buffer.from(big, 'base64') })
+  const box = (await page.getByRole('img', { name: 'How the picture will look' }).boundingBox())!
+  await page.waitForTimeout(500)
+  // Dragging right brings the left side in.
+  await page.mouse.move(box.x + 40, box.y + 100)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 260, box.y + 100, { steps: 6 })
+  await page.mouse.up()
+  await page.getByRole('button', { name: 'Save picture' }).click()
+  const img = page.getByRole('button', { name: 'Change the profile picture' }).locator('img')
+  await expect(img).toBeVisible()
+  const color = await img.evaluate(async (i: HTMLImageElement) => {
+    await i.decode()
+    const c = document.createElement('canvas')
+    c.width = c.height = 10
+    const g = c.getContext('2d')!
+    g.drawImage(i, 0, 0, 10, 10)
+    return { side: i.naturalWidth, right: [...g.getImageData(8, 5, 1, 1).data] }
+  })
+  expect(color.side).toBe(320)
+  expect(color.right[0]).toBeGreaterThan(200)
+  expect(color.right[2]).toBeLessThan(60)
+  await page.goto('/')
+  await expect(page.locator('img[src*="/photo?v="]').filter({ visible: true }).first()).toBeVisible()
+  await page.goto('/settings')
+  await page.getByRole('button', { name: 'Change the profile picture' }).click()
+  await page.getByRole('button', { name: 'Remove the picture' }).click()
+  await expect(page.getByRole('button', { name: 'Add a profile picture' })).toBeVisible()
+})

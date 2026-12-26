@@ -121,10 +121,12 @@ export function Page({ title, sub, actions, children, wide, back }: { title: Rea
 }
 export const H2 = ({ children, className }: { children: ReactNode; className?: string }) => <h2 className={cx('text-[18px]', className)}>{children}</h2>
 export const PERSON_COLORS = ['#7ff0dc', '#ffd36b', '#ffa9b6', '#c6acff', '#9fd4ff', '#ffb98a']
-export function Avatar({ name, color, size = 44 }: { name: string; color: number; size?: number }) {
+/** The profile picture, or the first letter when there is none or it will not load. */
+export function Avatar({ name, color, photo, size = 44 }: { name: string; color: number; photo?: string | null; size?: number }) {
+  const [bad, setBad] = useState('')
   return (
-    <span aria-hidden="true" className="num grid shrink-0 place-items-center rounded-[36%] border-[1.5px] border-[#2b1b3d] text-[#2b1b3d]" style={{ width: size, height: size, fontSize: size * 0.48, background: PERSON_COLORS[color % 6] }}>
-      {[...name][0]?.toUpperCase() ?? '?'}
+    <span aria-hidden="true" className="num grid shrink-0 place-items-center overflow-hidden rounded-[36%] border-[1.5px] border-[#2b1b3d] text-[#2b1b3d]" style={{ width: size, height: size, fontSize: size * 0.48, background: PERSON_COLORS[color % 6] }}>
+      {photo && bad !== photo ? <img src={photo} alt="" className="size-full object-cover" onError={() => setBad(photo)} /> : ([...name][0]?.toUpperCase() ?? '?')}
     </span>
   )
 }

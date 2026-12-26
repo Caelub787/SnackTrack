@@ -70,3 +70,4 @@ Small choices made while building, and why.
 51. A planned recipe follows the recipe. If the recipe changes, the plan and grocery list change too. A saved meal is planned food by food, so each one can be changed.
 52. The grocery list buys whole recipes unless that is turned off. Two planned servings of a recipe that makes 4 still means cooking it once. Ticks remember which planned foods they were for, so planning more brings the line back.
 53. Popup windows cannot be scrolled out of place anymore (`overflow: clip`), and each new step in one starts at the top.
+54. Profile pictures are cropped to a small square on the phone and kept in their own table. Only the person and their family can load one, and only someone who manages the profile can change it.

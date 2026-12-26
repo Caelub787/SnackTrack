@@ -288,7 +288,7 @@ export function Warnings({ view, name }: { view: FoodView; name: string }) {
           <ul className="grid gap-2">
             {view.family.map((p) => (
               <li key={p.personId} className="flex items-center gap-2">
-                <Avatar name={p.name} color={p.color} size={36} />
+                <Avatar name={p.name} color={p.color} photo={p.photo} size={36} />
                 <span className="min-w-0">
                   <b>{p.name}</b>: {p.warnings.warnings.map((x) => x.text).join(', ')}
                 </span>
