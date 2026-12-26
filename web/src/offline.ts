@@ -84,6 +84,10 @@ export async function flush() {
         void client?.invalidateQueries({ queryKey: ['family'] })
         void client?.invalidateQueries({ queryKey: ['progress', job.personId] })
         void client?.invalidateQueries({ queryKey: ['foods', 'recent'] })
+        if (job.entries?.some((e) => e.planId)) {
+          void client?.invalidateQueries({ queryKey: ['plan', job.personId] })
+          void client?.invalidateQueries({ queryKey: ['groceries', job.personId] })
+        }
       } catch (e) {
         const err = e as ApiError
         if (err.status === 401) break

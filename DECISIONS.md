@@ -66,3 +66,7 @@ Small choices made while building, and why.
 47. Only the arrows (and the arrow keys) change the day. Swiping the page did it too easily while scrolling. The first tab is called Home.
 48. A lose or gain goal saved with empty daily boxes takes the suggested calories and points, shown in gray in the boxes first. Without a daily number the home page had nothing to show. The suggestion button saves right away, and phones get a second save button right under the goal.
 49. The goals, recipe, and food forms wait for the newest data from the server. They used to open from the copy on the phone, and saving that could wipe newer changes.
+50. Planned food lives in its own table and never counts toward a goal until it is added to the diary. The diary entry remembers its plan, so removing it brings the plan back, with no second copy of what is done.
+51. A planned recipe follows the recipe. If the recipe changes, the plan and grocery list change too. A saved meal is planned food by food, so each one can be changed.
+52. The grocery list buys whole recipes unless that is turned off. Two planned servings of a recipe that makes 4 still means cooking it once. Ticks remember which planned foods they were for, so planning more brings the line back.
+53. Popup windows cannot be scrolled out of place anymore (`overflow: clip`), and each new step in one starts at the top.

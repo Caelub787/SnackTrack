@@ -41,14 +41,14 @@ export const toRecipe = (r: RecipeRow, u: AuthUser, ownerName: string): Recipe =
   ownerName,
   perServing: recipePerServing(r.items.map((i) => nutrientsFor(i.food, i.amount) ?? emptyNutrients()), r.servings),
 })
-async function visibleRecipes(u: AuthUser, id?: string) {
+export async function visibleRecipes(u: AuthUser, id?: string | string[]) {
   const rows = await db
     .select({ r: s.recipes, owner: s.people.name })
     .from(s.recipes)
     .innerJoin(s.people, eq(s.people.userId, s.recipes.userId))
     .where(
       and(
-        id ? eq(s.recipes.id, id) : undefined,
+        Array.isArray(id) ? inArray(s.recipes.id, id) : id ? eq(s.recipes.id, id) : undefined,
         or(eq(s.recipes.userId, u.id), sql`${s.recipes.familyId} in (select family_id from family_members where person_id = ${u.personId})`),
       ),
     )

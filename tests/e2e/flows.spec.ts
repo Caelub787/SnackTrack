@@ -278,7 +278,7 @@ test('signed out people are sent to sign in, then back', async ({ page }) => {
 
 test('every page opens without going wider than the screen', async ({ page }) => {
   await signUp(page)
-  for (const path of ['/', '/search', '/scan', '/quick', '/add', `/food/usda:00${CRACKERS}`, '/recipes', '/recipes/new', '/family', '/progress', '/goals', '/settings', '/about', '/chip', '/nope']) {
+  for (const path of ['/', '/search', '/scan', '/quick', '/add', `/food/usda:00${CRACKERS}`, '/recipes', '/recipes/new', '/plan', '/groceries', '/family', '/progress', '/goals', '/settings', '/about', '/chip', '/nope']) {
     await page.goto(path)
     await expect(page.locator('h1, h2').first()).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0)
@@ -350,4 +350,68 @@ test('a weight goal shows on the home page, even when the daily boxes were left 
   await expect(page.getByText('Goals saved.')).toBeVisible()
   await page.goto('/')
   await expect(page.getByText(`of ${points} points used`)).toBeVisible()
+})
+
+test('a recipe can be planned, shopped for, changed, and added to the day', async ({ page }) => {
+  await signUp(page)
+  // A recipe with two foods that makes 4 servings.
+  await page.goto('/recipes/new')
+  await page.getByLabel('Name').fill('Party mix')
+  for (const name of ['Test Cheese Crackers', 'Test Lemonade']) {
+    await page.getByRole('button', { name: 'Add a food' }).click()
+    await page.getByRole('dialog').getByRole('searchbox').fill(name)
+    await page.getByRole('dialog').locator('[data-food]').filter({ hasText: name }).getByRole('button').click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click()
+  }
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Party mix' })).toBeVisible()
+
+  // Plan it for today and tomorrow, 2 servings each.
+  await page.goto('/')
+  await page.getByRole('link', { name: 'Plan', exact: true }).filter({ visible: true }).click()
+  await page.getByRole('button', { name: 'Plan food for Today' }).click()
+  const box = page.getByRole('dialog')
+  await box.getByText('Meals', { exact: true }).click()
+  await box.locator('[data-food]').filter({ hasText: 'Party mix' }).getByRole('button').click()
+  await box.getByRole('button', { name: '2', exact: true }).click()
+  await box.getByText('Dinner', { exact: true }).click()
+  await box.getByRole('button', { name: 'Tomorrow' }).click()
+  await box.getByRole('button', { name: 'Add to plan' }).click()
+  await expect(page.locator('[data-planned]')).toHaveCount(2)
+
+  // The list has the ingredients once, since 4 servings is one batch.
+  await page.getByRole('link', { name: 'Groceries' }).filter({ visible: true }).last().click()
+  await expect(page.locator('[data-grocery]')).toHaveCount(2)
+  await expect(page.locator('[data-grocery]').filter({ hasText: 'Test Cheese Crackers' })).toContainText('1 serving')
+  await page.getByLabel('Something else to buy').fill('Paper towels')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(page.locator('[data-grocery]')).toHaveCount(3)
+  await page.locator('[data-grocery]').filter({ hasText: 'Test Lemonade' }).click()
+  await expect(page.getByRole('checkbox', { name: /Test Lemonade/ })).toBeChecked()
+  await page.waitForLoadState('networkidle')
+  await page.reload()
+  await expect(page.getByRole('checkbox', { name: /Test Lemonade/ })).toBeChecked()
+
+  // On the home page it does not count until it is added, here with less than planned.
+  await page.goto('/')
+  await expect(page.locator('[data-planned]')).toHaveCount(1)
+  await expect(entries(page)).toHaveCount(0)
+  await page.locator('[data-planned]').getByRole('button').first().click()
+  await page.getByRole('dialog').getByRole('button', { name: '1', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Add to diary' }).click()
+  await expect(entries(page)).toHaveCount(1)
+  await expect(entries(page)).toContainText('1 serving')
+  await expect(page.locator('[data-planned]')).toHaveCount(0)
+
+  // Taking it out of the diary brings the plan back.
+  await page.waitForLoadState('networkidle')
+  await entries(page).getByRole('button').first().click()
+  await page.getByRole('dialog').getByRole('button', { name: /Remove/ }).click()
+  await expect(page.locator('[data-planned]')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Add Party mix to the diary' }).click()
+  await expect(entries(page)).toHaveCount(1)
+  await expect(entries(page)).toContainText('2 servings')
+  await page.waitForLoadState('networkidle')
+  await page.goto('/plan')
+  await expect(page.locator('[data-planned]').first()).toContainText('In diary')
 })

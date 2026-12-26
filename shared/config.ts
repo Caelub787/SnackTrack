@@ -29,6 +29,10 @@ export const LIMITS = {
   /** All pictures from people together. New ones stop at this size. */
   photosMaxMb: 80,
   photosPerHour: 20,
+  /** Planned foods kept for one person. Old ones are cleared after `planKeepDays`. */
+  plansPerPerson: 1000,
+  planKeepDays: 60,
+  groceriesByHand: 200,
 } as const
 
 export const MEALS = ['breakfast', 'lunch', 'dinner', 'snacks'] as const

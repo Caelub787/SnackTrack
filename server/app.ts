@@ -18,6 +18,7 @@ import { familyRoutes } from './routes/families.ts'
 import { foodRoutes } from './routes/foods.ts'
 import { peopleRoutes } from './routes/people.ts'
 import { photoRoutes } from './routes/photos.ts'
+import { planRoutes } from './routes/plans.ts'
 
 /** These work without a session, so they have no CSRF token. The origin check covers them. */
 const PUBLIC = new Set(['/api/auth/signup', '/api/auth/login', '/api/auth/verify', '/api/auth/forgot', '/api/auth/reset'])
@@ -97,6 +98,7 @@ export async function buildApp(opts: { webDir?: string; quiet?: boolean } = {}) 
   await app.register(familyRoutes)
   await app.register(foodRoutes)
   await app.register(photoRoutes)
+  await app.register(planRoutes)
   await app.register(adminRoutes)
 
   const web = opts.webDir ?? path.resolve('dist/web')

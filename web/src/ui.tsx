@@ -1,5 +1,5 @@
 import { animate, AnimatePresence, motion, useDragControls, useMotionValue, useSpring, useTransform, type HTMLMotionProps } from 'motion/react'
-import { type ButtonHTMLAttributes, type ComponentProps, type PointerEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
+import { type ButtonHTMLAttributes, type ComponentProps, type PointerEvent, type ReactNode, useEffect, useLayoutEffect, useId, useRef, useState } from 'react'
 import { Link, type LinkProps } from 'react-router'
 import { formatNumber } from '@shared/nutrition.ts'
 import { ApiError, errorText } from './api.ts'
@@ -286,6 +286,11 @@ function SheetBody({ onClose, title, children }: { onClose: () => void; title: s
   const shade = useTransform(y, [0, 400], [1, 0])
   const drag = useDragControls()
   const id = useId()
+  const inside = useRef<HTMLDivElement>(null)
+  // A new title means a new step, which starts at the top.
+  useLayoutEffect(() => {
+    if (inside.current) inside.current.scrollTop = 0
+  }, [title])
   useEffect(() => {
     const d = ref.current!
     if (!d.open) d.showModal()
@@ -304,7 +309,7 @@ function SheetBody({ onClose, title, children }: { onClose: () => void; title: s
         e.preventDefault()
         onClose()
       }}
-      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-transparent p-0 text-ink backdrop:bg-transparent"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-clip bg-transparent p-0 text-ink backdrop:bg-transparent"
     >
       <motion.div className="absolute inset-0 bg-[#1a0f28]/55" style={{ opacity: shade }} onClick={onClose} />
       <motion.div
@@ -333,7 +338,7 @@ function SheetBody({ onClose, title, children }: { onClose: () => void; title: s
             <IconButton icon="close" label="Close" onClick={onClose} className="-mr-2" />
           </div>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-2 pb-[max(20px,env(safe-area-inset-bottom))]">{children}</div>
+        <div ref={inside} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-2 pb-[max(20px,env(safe-area-inset-bottom))]">{children}</div>
         {/* Keeps the gap below filled while the sheet bounces. */}
         <div className="absolute inset-x-0 top-full h-40 bg-bg lg:hidden" />
       </motion.div>

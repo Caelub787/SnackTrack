@@ -32,7 +32,7 @@ export function useQuickLog() {
 }
 
 /** Finds food by typing. Only our own database is asked while typing. */
-export function FoodSearch({ onPick, onAdd }: { onPick?: (f: Food) => void; onAdd?: (f: Food) => void }) {
+export function FoodSearch({ onPick, onAdd, recipes: withRecipes }: { onPick?: (f: Food) => void; onAdd?: (f: Food) => void; /** Also lets a recipe or meal be picked. */ recipes?: boolean }) {
   const [params, setParams] = useSearchParams()
   const [q, setQ] = useState(onPick ? '' : (params.get('q') ?? ''))
   const [term, setTerm] = useState(q.trim())
@@ -127,7 +127,7 @@ export function FoodSearch({ onPick, onAdd }: { onPick?: (f: Food) => void; onAd
         <>
           <div className="-mx-4 mb-4 overflow-x-auto px-4 [scrollbar-width:none]">
             <div className="min-w-[430px]">
-              <Choice label="Which foods" value={tab} onChange={setTab} options={onPick ? TABS.filter((t) => t.key !== 'recipes') : TABS} />
+              <Choice label="Which foods" value={tab} onChange={setTab} options={onPick && !withRecipes ? TABS.filter((t) => t.key !== 'recipes') : TABS} />
             </div>
           </div>
           {tab === 'recipes' ? (

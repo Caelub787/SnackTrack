@@ -88,8 +88,49 @@ export interface Entry {
   pointsMode: 'auto' | 'manual' | 'zero'
   createdAt: string
   photo?: FoodPhoto | null
+  /** The planned food this came from. */
+  planId?: string | null
   /** Set on the phone while the entry waits to be sent. */
   pending?: boolean
+}
+
+/** Food planned for a day. It does not count until it is added to the diary. */
+export interface PlanItem {
+  id: string
+  date: string
+  meal: Meal
+  name: string
+  brand: string | null
+  ref: string | null
+  amount: Amount
+  food: Omit<FoodData, 'ingredients' | 'allergens'>
+  zero: boolean
+  nutrients: Nutrients
+  points: number | null
+  photo?: FoodPhoto | null
+  /** It is in the diary already. */
+  done: boolean
+}
+export interface Plan {
+  today: string
+  dailyPoints: number | null
+  dailyCalories: number | null
+  items: PlanItem[]
+}
+export interface GroceryLine {
+  key: string
+  name: string
+  brand: string | null
+  /** One for each unit. Empty for things typed by hand. */
+  amounts: Amount[]
+  household: string | null
+  /** The whole weight or volume, when every part of it is known. */
+  size: { qty: number; unit: 'g' | 'ml' } | null
+  /** The recipes it is for. */
+  recipes: string[]
+  planIds: string[]
+  got: boolean
+  byHand: boolean
 }
 
 export interface Day {
@@ -98,6 +139,8 @@ export interface Day {
   today: string
   access: Access
   entries: Entry[]
+  /** Planned for this day. The ones in `entries` have the same `planId`. */
+  plan?: PlanItem[]
   waterMl: number
   note: string | null
   weightKg: number | null

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, isNotNull, isNull, lte, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { LIMITS } from '../../shared/config.ts'
@@ -11,6 +11,7 @@ import { db, schema as s } from '../db/index.ts'
 import { getAccess, loadGoals, requireFamily, requireLog, requireManage, toPerson, viewGoals } from '../lib/access.ts'
 import { photosForRefs } from '../food/photos.ts'
 import { requireUser } from '../lib/auth.ts'
+import { planFor } from './plans.ts'
 import { badRequest, forbidden, HttpError, notFound } from '../lib/errors.ts'
 import { amount, day, foodCore, goalsInput, meal, nutrients, optTxt, parse, ref, settingsInput, txt, uuid, zone } from '../lib/validate.ts'
 
@@ -31,6 +32,7 @@ export const toEntry = (r: EntryRow): Entry => ({
   points: r.points,
   pointsMode: r.pointsMode,
   createdAt: r.createdAt.toISOString(),
+  planId: r.planId,
 })
 
 const entryInput = z.object({
@@ -47,6 +49,8 @@ const entryInput = z.object({
   nutrients: nutrients.nullish(),
   points: z.number().int().min(0).max(1000).nullish(),
   pointsMode: z.enum(['auto', 'manual', 'zero']).default('auto'),
+  /** The planned food this came from. */
+  planId: uuid.nullish(),
 })
 
 /** Nutrition and points for one entry, always worked out here and never trusted from the phone. */
@@ -162,13 +166,15 @@ export async function peopleRoutes(app: FastifyInstance) {
     ])
     const v = viewGoals(g, person, access)
     const budget = v.goals.dailyPoints
-    const photos = await photosForRefs(rows.map((r) => r.ref), u.id)
+    const [photos, plan] = await Promise.all([photosForRefs(rows.map((r) => r.ref), u.id), planFor(u, person.id, p.date, p.date)])
     return {
       person: { id: person.id, name: person.name, color: person.color },
       date: p.date,
       today: todayIn(person.timeZone),
       access,
       entries: rows.map((r) => ({ ...toEntry(r), photo: (r.ref && photos.get(r.ref)) || null })),
+      // Something planned for today but logged on another day is done, so it is left out here.
+      plan: plan.filter((x) => !x.done || rows.some((r) => r.planId === x.id)),
       waterMl: Math.max(0, water[0]!.ml),
       note: note[0]?.text ?? null,
       weightKg: weight[0]?.kg ?? null,
@@ -183,12 +189,14 @@ export async function peopleRoutes(app: FastifyInstance) {
     const { person } = await requireLog(u, parse(idParam, req.params).id)
     const { entries: list } = parse(z.object({ entries: z.array(entryInput).min(1).max(50) }), req.body)
     const out: Entry[] = []
+    const planIds = list.flatMap((b) => b.planId ?? [])
+    const own = new Set(planIds.length ? (await db.select({ id: s.plans.id }).from(s.plans).where(and(eq(s.plans.personId, person.id), inArray(s.plans.id, planIds)))).map((r) => r.id) : [])
     for (const b of list) {
       const { food, ...rest } = b
       const c = computeEntry(b)
       const [row] = await db
         .insert(s.entries)
-        .values({ ...rest, ref: b.ref ?? null, amount: b.amount ?? null, food: food ?? null, ...c, personId: person.id, loggedBy: u.id })
+        .values({ ...rest, ref: b.ref ?? null, amount: b.amount ?? null, food: food ?? null, planId: b.planId && own.has(b.planId) ? b.planId : null, ...c, personId: person.id, loggedBy: u.id })
         .onConflictDoNothing()
         .returning()
       if (row) out.push(toEntry(row))
@@ -261,7 +269,7 @@ export async function peopleRoutes(app: FastifyInstance) {
     const b = parse(z.object({ from: day, to: day, meal }), req.body)
     const rows = await db.select().from(s.entries).where(and(eq(s.entries.personId, person.id), eq(s.entries.date, b.from), eq(s.entries.meal, b.meal), isNull(s.entries.deletedAt)))
     if (rows.length)
-      await db.insert(s.entries).values(rows.map((r) => ({ ...r, id: crypto.randomUUID(), date: b.to, loggedBy: u.id, createdAt: new Date() })))
+      await db.insert(s.entries).values(rows.map((r) => ({ ...r, id: crypto.randomUUID(), date: b.to, planId: null, loggedBy: u.id, createdAt: new Date() })))
     return { copied: rows.length }
   })
 

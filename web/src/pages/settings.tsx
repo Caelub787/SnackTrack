@@ -80,6 +80,7 @@ export function Settings() {
         <Card>
           <Row to="/goals" icon="goal" title="Goals, diet, and allergies" sub="Points, calories, water, and things to avoid" />
           <Row onClick={() => setSheet('zero')} icon="star" title="Zero point list" sub="Foods that count as 0 for you" />
+          <Row to="/plan" icon="plan" title="Meal plan and groceries" sub="Plan ahead and make a shopping list" />
           <Row to="/recipes" icon="recipe" title="Recipes and meals" sub="Saved foods to add in one tap" />
           <Row onClick={() => setSheet('profile')} icon="user" title="Add a profile without a login" sub="For kids or grandparents" />
           <Row to="/about" icon="info" title="About and credits" sub="Where the food data comes from" />

@@ -302,10 +302,49 @@ export const entries = pgTable(
     points: integer('points'),
     pointsMode: text('points_mode').$type<'auto' | 'manual' | 'zero'>().notNull().default('auto'),
     loggedBy: uuid('logged_by').references(() => users.id, { onDelete: 'set null' }),
+    /** The planned food this came from. While it is here, that food no longer shows as planned. */
+    planId: uuid('plan_id'),
     createdAt: now('created_at'),
     deletedAt: at('deleted_at'),
   },
-  (t) => [index('entries_day').on(t.personId, t.date)],
+  (t) => [index('entries_day').on(t.personId, t.date), index('entries_plan').on(t.planId).where(sql`plan_id is not null`)],
+)
+
+/* ---------- meal plan ---------- */
+/** Food planned for a day. It never counts until it is added to the diary. */
+export const plans = pgTable(
+  'plans',
+  {
+    id: id(),
+    personId: uuid('person_id').notNull().references(() => people.id, { onDelete: 'cascade' }),
+    date: date('date', { mode: 'string' }).notNull(),
+    meal: text('meal').notNull(),
+    name: text('name').notNull(),
+    brand: text('brand'),
+    ref: text('ref'),
+    amount: jsonb('amount').$type<Amount>().notNull(),
+    food: jsonb('food').$type<Omit<FoodData, 'ingredients' | 'allergens'>>().notNull(),
+    zero: boolean('zero').notNull().default(false),
+    createdAt: now('created_at'),
+  },
+  (t) => [index('plans_day').on(t.personId, t.date)],
+)
+
+/**
+ * The grocery list is worked out from the plan. This only holds what cannot be worked out:
+ * things typed by hand (`name` is set), and which planned foods a line was ticked off for.
+ */
+export const groceries = pgTable(
+  'groceries',
+  {
+    personId: uuid('person_id').notNull().references(() => people.id, { onDelete: 'cascade' }),
+    key: text('key').notNull(),
+    name: text('name'),
+    got: boolean('got').notNull().default(false),
+    planIds: jsonb('plan_ids').$type<string[]>().notNull().default([]),
+    createdAt: now('created_at'),
+  },
+  (t) => [primaryKey({ columns: [t.personId, t.key] })],
 )
 
 export const waterLogs = pgTable(

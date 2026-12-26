@@ -19,6 +19,7 @@ import { Forgot, Login, Reset, Signup, VerifyEmail } from './pages/account.tsx'
 import { AddFood, EditFood } from './pages/edit.tsx'
 import { Family, Join, PersonPage } from './pages/family.tsx'
 import { GoalsPage } from './pages/goals.tsx'
+import { Groceries, PlanPage } from './pages/plan.tsx'
 import { Product } from './pages/product.tsx'
 import { QuickAdd } from './pages/quick.tsx'
 import { EditRecipe, NewRecipe, RecipePage, Recipes } from './pages/recipes.tsx'
@@ -86,6 +87,8 @@ export function App() {
           <Route path="recipes/new" element={<NewRecipe />} />
           <Route path="recipes/:id" element={<RecipePage />} />
           <Route path="recipes/:id/edit" element={<EditRecipe />} />
+          <Route path="plan" element={<PlanPage />} />
+          <Route path="groceries" element={<Groceries />} />
           <Route path="family" element={<Family />} />
           <Route path="join/:code" element={<Join />} />
           <Route path="person/:id" element={<PersonPage />} />
@@ -119,7 +122,7 @@ const TABS: { to: string; icon: IconName; label: string }[] = [
   { to: '/family', icon: 'family', label: 'Family' },
   { to: '/progress', icon: 'chart', label: 'Progress' },
 ]
-const SIDE: typeof TABS = [...TABS, { to: '/recipes', icon: 'recipe', label: 'Recipes' }, { to: '/goals', icon: 'goal', label: 'Goals' }, { to: '/settings', icon: 'settings', label: 'Settings' }]
+const SIDE: typeof TABS = [...TABS, { to: '/plan', icon: 'plan', label: 'Meal plan' }, { to: '/groceries', icon: 'cart', label: 'Groceries' }, { to: '/recipes', icon: 'recipe', label: 'Recipes' }, { to: '/goals', icon: 'goal', label: 'Goals' }, { to: '/settings', icon: 'settings', label: 'Settings' }]
 
 /** Where each page was scrolled to, so going back lands in the same spot. */
 const spots = new Map<string, number>()
@@ -159,7 +162,7 @@ function Shell() {
 
   const [help, setHelp] = useState(false)
   const go = (to: string) => () => nav(to)
-  useKeys({ h: go('/'), t: go('/'), '/': () => (loc.pathname === '/search' ? document.querySelector<HTMLInputElement>('[data-search]')?.focus() : nav('/search')), s: go('/scan'), q: go('/quick'), f: go('/family'), p: go('/progress'), r: go('/recipes'), g: go('/goals'), '?': () => setHelp(true) })
+  useKeys({ h: go('/'), t: go('/'), '/': () => (loc.pathname === '/search' ? document.querySelector<HTMLInputElement>('[data-search]')?.focus() : nav('/search')), s: go('/scan'), q: go('/quick'), f: go('/family'), p: go('/progress'), m: go('/plan'), r: go('/recipes'), g: go('/goals'), '?': () => setHelp(true) })
 
   if (me === undefined) {
     if (q.error)
@@ -193,7 +196,7 @@ function Shell() {
       <CornerChip me={me} />
       <Sheet open={help} onClose={() => setHelp(false)} title="Keyboard shortcuts">
         <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-[16px]">
-          {[['H', 'Home'], ['/', 'Find food'], ['S', 'Scan'], ['Q', 'Quick add'], ['F', 'Family'], ['P', 'Progress'], ['R', 'Recipes'], ['G', 'Goals'], ['← →', 'Change the day'], ['Esc', 'Close a window']].map(([k, v]) => (
+          {[['H', 'Home'], ['/', 'Find food'], ['S', 'Scan'], ['Q', 'Quick add'], ['F', 'Family'], ['P', 'Progress'], ['M', 'Meal plan'], ['R', 'Recipes'], ['G', 'Goals'], ['← →', 'Change the day'], ['Esc', 'Close a window']].map(([k, v]) => (
             <div key={k} className="contents">
               <dt>
                 <kbd className="border-line num grid min-h-10 min-w-10 place-items-center rounded-xl border-[1.5px] border-b-[5px] bg-card px-2">{k}</kbd>

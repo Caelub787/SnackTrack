@@ -55,5 +55,7 @@ Tests need `TEST_DATABASE_URL` (default `postgres://postgres@localhost:5544/snac
 - `off_photos`: the link to a product's front picture on Open Food Facts. The picture itself loads from their site. A row with no link means they have none.
 - `user_photos`: small JPEGs that people took, made small on the phone first. One per barcode (`gtin:<14 digits>`), or per food ref when there is no barcode. A private food's photo is only for its owner.
 - `entries`: the diary. Each one holds a copy of the food, so product edits never change old days. The id is made on the phone, so a resend cannot add it twice.
+- `plans`: food planned for a day. It never counts. Adding it makes an entry with `plan_id`, and while that entry is in the diary the plan is "done". Removing the entry brings the plan back.
+- `groceries`: only things typed by hand, and ticks. The list itself is worked out from `plans` and `recipes` in `shared/groceries.ts`.
 - Food refs look like `usda:<gtin14 or fdc id>`, `off:<gtin14>`, `shared:<uuid>`, `mine:<uuid>`, `recipe:<uuid>`.
 - Barcodes are always stored as 14 digits padded with zeros.

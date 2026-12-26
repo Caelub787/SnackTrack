@@ -11,6 +11,7 @@ import { logEntries, mealName, pointsOf, qc, recall, target, useActive, useFood,
 import { AmountPicker, Barcode, DatePicker, Macros, MealPicker, MissingFields, NutritionLabel, OffCredit, PointsTag, SOURCE, TargetNote } from '../food.tsx'
 import { Icon } from '../icons.tsx'
 import { spring } from '../motion.ts'
+import { PlanSheet } from './plan.tsx'
 import { PhotoBox } from '../photo.tsx'
 import { buzz } from '../sound.ts'
 import { Alert, Avatar, Button, Card, caught, Confirm, cx, Empty, ErrorState, Field, H2, IconButton, LinkButton, Loading, NumberInput, Page, Roll, Sheet, toast, Toggle } from '../ui.tsx'
@@ -59,6 +60,7 @@ function ProductView({ food, view, pageRef }: { food: Food; view?: FoodView; pag
   const [flag, setFlag] = useState(false)
   const [history, setHistory] = useState(false)
   const [gone, setGone] = useState(false)
+  const [plan, setPlan] = useState(false)
   // Values someone fills in here are only for this log. They are kept per stored basis.
   const used: Food = { ...food, nutrients: { ...food.nutrients, ...filled } }
   const ok = amount.qty > 0
@@ -175,9 +177,15 @@ function ProductView({ food, view, pageRef }: { food: Food; view?: FoodView; pag
               <Button wide icon="plus" disabled={!n || (hand && typed === null)} onClick={log} className="min-h-13 text-[18px]" data-log>
                 Add to {mealName(meal)}
               </Button>
-              <Button wide look="plain" small onClick={() => setMore(!more)} aria-expanded={more}>
-                {more ? 'Fewer choices' : 'Change day or points'}
-              </Button>
+              <div className="grid grid-cols-2 gap-2">
+                <Button look="plain" small onClick={() => setMore(!more)} aria-expanded={more} className="px-2">
+                  {more ? 'Fewer choices' : 'Change day or points'}
+                </Button>
+                <Button look="soft" small icon="plan" disabled={!n} onClick={() => setPlan(true)} className="px-2">
+                  Plan for later
+                </Button>
+              </div>
+              {plan && <PlanSheet start={used} amount={amount} meal={meal} onClose={() => setPlan(false)} />}
             </div>
           </Card>
         </div>

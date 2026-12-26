@@ -156,6 +156,8 @@ export async function authRoutes(app: FastifyInstance) {
         profile: p,
         goals: (await db.select().from(s.goals).where(own(s.goals)))[0] ?? null,
         diary: await db.select().from(s.entries).where(own(s.entries)).orderBy(s.entries.date),
+        mealPlan: await db.select().from(s.plans).where(own(s.plans)).orderBy(s.plans.date),
+        groceries: await db.select().from(s.groceries).where(own(s.groceries)),
         water: await db.select().from(s.waterLogs).where(own(s.waterLogs)),
         notes: await db.select().from(s.dayNotes).where(own(s.dayNotes)),
         weights: await db.select().from(s.weights).where(own(s.weights)),

@@ -15,6 +15,13 @@
       "when": 1798271221805,
       "tag": "0001_black_red_hulk",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798308901905,
+      "tag": "0002_dear_mysterio",
+      "breakpoints": true
     }
   ]
 }

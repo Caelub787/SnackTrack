@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router'
 import type { Meal } from '@shared/config.ts'
 import { prettyDate } from '@shared/dates.ts'
 import { type Amount, describeAmount, type FoodData, formatNumber, formatNutrient, type NutrientKey, nutrientInfo, nutrientsFor, sumNutrients } from '@shared/nutrition.ts'
-import type { Day, Entry } from '@shared/types.ts'
+import type { Day, Entry, PlanItem } from '@shared/types.ts'
 import { ApiError, del, errorText, patch, post, put } from '../api.ts'
 import { Chip } from '../chip/Chip.tsx'
 import { addDays, addWater, mealName, MEALS, pointsOf, qc, queueEntries, setWho, target, todayIn, useActive, useDay, usePeople, useRefresh, useSettings, waterText } from '../data.ts'
@@ -16,6 +16,7 @@ import { Icon } from '../icons.tsx'
 import { spring, time } from '../motion.ts'
 import { unqueue } from '../offline.ts'
 import { buzz, pop } from '../sound.ts'
+import { addPlanned, PlanItemSheet, PlannedRow } from './plan.tsx'
 import { Alert, Avatar, Bar, Button, Card, cx, Empty, ErrorState, Field, H2, IconButton, Item, LinkButton, Loading, NumberInput, Page, partyOnce, Ring, Roll, Sheet, Stagger, toast } from '../ui.tsx'
 
 export function Today() {
@@ -132,15 +133,18 @@ function DayBody({ day, mine, stale }: { day: Day; mine?: boolean; stale: unknow
             <Summary day={day} points={points} calories={total.calories ?? 0} unknown={unknown} missingCal={missing.calories} />
           </Item>
           {day.access.log && (
-            <Item className="grid grid-cols-2 gap-3 lg:hidden">
-              <LinkButton to="/scan" icon="scan" className="col-span-2 min-h-13 text-[18px]">
+            <Item className="grid grid-cols-3 gap-2 lg:hidden">
+              <LinkButton to="/scan" icon="scan" className="col-span-3 min-h-13 text-[18px]">
                 Scan a barcode
               </LinkButton>
-              <LinkButton to="/search" look="soft" icon="search" small className="min-h-13">
+              <LinkButton to="/search" look="soft" icon="search" small className="min-h-13 px-2">
                 Search
               </LinkButton>
-              <LinkButton to="/quick" look="soft" icon="bolt" small className="min-h-13">
+              <LinkButton to="/quick" look="soft" icon="bolt" small className="min-h-13 px-2 whitespace-nowrap">
                 Quick add
+              </LinkButton>
+              <LinkButton to="/plan" look="soft" icon="plan" small className="min-h-13 px-2">
+                Plan
               </LinkButton>
             </Item>
           )}
@@ -158,15 +162,18 @@ function DayBody({ day, mine, stale }: { day: Day; mine?: boolean; stale: unknow
         </Stagger>
         <Stagger className="order-1 grid gap-4 lg:order-none">
           {day.access.log && (
-            <Item className="hidden grid-cols-3 gap-3 lg:grid">
+            <Item className="hidden grid-cols-4 gap-3 lg:grid">
               <LinkButton to="/search" icon="search">
                 Find food
               </LinkButton>
               <LinkButton to="/scan" look="soft" icon="scan">
                 Scan
               </LinkButton>
-              <LinkButton to="/quick" look="soft" icon="bolt">
+              <LinkButton to="/quick" look="soft" icon="bolt" className="px-2 whitespace-nowrap">
                 Quick add
+              </LinkButton>
+              <LinkButton to="/plan" look="soft" icon="plan">
+                Plan
               </LinkButton>
             </Item>
           )}
@@ -197,6 +204,8 @@ function Summary({ day, points, calories, unknown, missingCal }: { day: Day; poi
   const used = mainPoints ? points : calories
   const left = goal === null ? null : goal - used
   const word = mainPoints ? 'points' : 'calories'
+  const planned = openPlan(day)
+  const some = planned.some((i) => (mainPoints ? i.points : i.nutrients.calories) === null)
   const weekLeft = Math.max(0, g.weeklyExtraPoints - day.weekExtraUsed)
   return (
     <Card tilt className="overflow-hidden">
@@ -223,6 +232,12 @@ function Summary({ day, points, calories, unknown, missingCal }: { day: Day; poi
             <p className="mt-1 font-bold">
               <Roll value={calories} />
               {g.dailyCalories ? ` of ${g.dailyCalories}` : ''} calories
+            </p>
+          )}
+          {planned.length > 0 && (
+            <p className="text-dim font-semibold">
+              {some && 'At least '}
+              {formatNumber(planned.reduce((t, i) => t + ((mainPoints ? i.points : i.nutrients.calories) ?? 0), 0), 0)} more {word} planned
             </p>
           )}
           {goal === null && day.access.manage && !day.protected && (
@@ -411,12 +426,16 @@ function Note({ day }: { day: Day }) {
 }
 
 /* ---------- meals ---------- */
+/** Planned for this day and not in the diary yet. */
+const openPlan = (day: Day) => (day.plan ?? []).filter((p) => !day.entries.some((e) => e.planId === p.id)).map((p) => ({ ...p, done: false }))
 function MealCard({ day, meal, onEdit }: { day: Day; meal: Meal; onEdit: (id: string) => void }) {
   const s = useSettings()
   const nav = useNavigate()
   const list = day.entries.filter((e) => e.meal === meal)
   const pts = list.reduce((t, e) => t + (e.points ?? 0), 0)
   const cal = sumNutrients(list.map((e) => e.nutrients)).total.calories
+  const planned = openPlan(day).filter((i) => i.meal === meal)
+  const [open, setOpen] = useState<PlanItem | null>(null)
   const [busy, setBusy] = useState(false)
   const refresh = useRefresh()
   const add = () => {
@@ -454,7 +473,24 @@ function MealCard({ day, meal, onEdit }: { day: Day; meal: Meal; onEdit: (id: st
           ))}
         </AnimatePresence>
       </ul>
-      {!list.length && day.access.log && (
+      {planned.length > 0 && (
+        <>
+          <ul className={cx(list.length > 0 && 'border-line border-t border-dashed')}>
+            {planned.map((i) => (
+              <PlannedRow key={i.id} item={i} label="Planned" onOpen={day.access.log ? () => setOpen(i) : undefined} onAdd={day.access.log && day.date <= day.today ? () => addPlanned(day.person.id, [i]) : undefined} />
+            ))}
+          </ul>
+          {planned.length > 1 && day.access.log && day.date <= day.today && (
+            <div className="px-4 pt-1 pb-2">
+              <Button wide small look="soft" icon="plus" onClick={() => addPlanned(day.person.id, planned)}>
+                Add all {planned.length} planned
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+      {open && <PlanItemSheet item={open} personId={day.person.id} today={day.today} onClose={() => setOpen(null)} />}
+      {!list.length && !planned.length && day.access.log && (
         <div className="flex items-center gap-2 px-4 pb-2">
           <p className="text-dim flex-1 font-semibold">Nothing here yet.</p>
           <Button small look="plain" icon="copy" busy={busy} onClick={() => void copy()} aria-label={`Copy ${meal} from the day before`}>
@@ -485,12 +521,12 @@ async function removeEntry(e: Entry, day: Day, refresh: ReturnType<typeof useRef
       gone
         .then(() => post(`/api/entries/${e.id}/restore`))
         .catch((err) => toast(errorText(err)))
-        .finally(() => void refresh('day', 'family', 'progress'))
+        .finally(() => void refresh('day', 'family', 'progress', 'plan', 'groceries'))
     },
   })
   try {
     await gone
-    void refresh('family', 'progress')
+    void refresh('family', 'progress', 'plan', 'groceries')
   } catch (err) {
     back()
     toast(`${e.name} is still there. ${errorText(err)}`)

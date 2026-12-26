@@ -27,7 +27,7 @@ export const qc = new QueryClient({
 })
 
 /* ---------- a copy on the phone, so the diary can be read offline ---------- */
-const KEEP: Record<string, number> = { me: 1, day: 8, foods: 6, recipes: 1, family: 4, goals: 4, zero: 3, food: 30 }
+const KEEP: Record<string, number> = { me: 1, day: 8, foods: 6, recipes: 1, family: 4, goals: 4, zero: 3, food: 30, plan: 2, groceries: 2 }
 let saveTimer: ReturnType<typeof setTimeout> | undefined
 export async function hydrate() {
   const saved = (await kv.get<{ key: unknown[]; data: unknown; at: number }[]>('cache')) ?? []
@@ -188,7 +188,7 @@ function blankDay(personId: string, date: string): Day | undefined {
   const saved = qc.getQueriesData<Day>({ queryKey: ['day', personId] }).flatMap(([, d]) => d ?? [])
   const near = saved.sort((a, b) => b.date.localeCompare(a.date))[0]
   if (!near?.access.log) return undefined
-  return { ...near, date, today: todayIn(deviceZone()), entries: [], waterMl: 0, note: null, weightKg: null, weekExtraUsed: 0, unloaded: true }
+  return { ...near, date, today: todayIn(deviceZone()), entries: [], plan: [], waterMl: 0, note: null, weightKg: null, weekExtraUsed: 0, unloaded: true }
 }
 /** Gets today ready in the background, so it opens at once and is there without a connection. */
 export const warmToday = (p: Person) => {
@@ -237,6 +237,7 @@ export interface NewEntry {
   nutrients?: Nutrients
   pointsMode?: Entry['pointsMode']
   points?: number | null
+  planId?: string | null
 }
 export function pointsOf(n: Nutrients | null, zero: boolean): number | null {
   if (zero) return 0
@@ -265,6 +266,7 @@ export function logEntries(to: { personId: string; date: string; meal: Meal }, i
       pointsMode,
       points: pointsMode === 'manual' ? (i.points ?? null) : pointsOf(nutrients, pointsMode === 'zero'),
       createdAt: new Date().toISOString(),
+      planId: i.planId ?? null,
     }
     return entry
   })

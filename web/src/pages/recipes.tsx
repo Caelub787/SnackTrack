@@ -7,6 +7,7 @@ import { del, errorText, get, post, put } from '../api.ts'
 import { logEntries, mealName, pointsOf, target, useMe, useRecipes, useRefresh, useSettings, useTarget, useZeroMap } from '../data.ts'
 import { AmountPicker, foodLine, MealPicker, NutritionLabel, PointsTag, TargetNote } from '../food.tsx'
 import { Alert, Button, Card, caught, Choice, Confirm, Empty, Field, H2, IconButton, Input, Item, LinkButton, Load, Loading, NumberInput, Page, Select, Sheet, Stagger, toast } from '../ui.tsx'
+import { PlanSheet } from './plan.tsx'
 import { FoodSearch } from './search.tsx'
 
 export const recipeAsFood = (r: Recipe): Food => ({
@@ -93,6 +94,7 @@ export function RecipePage() {
   const [amount, setAmount] = useState<Amount>({ qty: 1, unit: 'serving' })
   const [meal, setMeal] = useState(t.meal)
   const [gone, setGone] = useState(false)
+  const [plan, setPlan] = useState(false)
   const done = () => {
     if (t.other) nav(`/person/${t.personId}`)
     else {
@@ -140,6 +142,9 @@ export function RecipePage() {
                   >
                     Add to {mealName(meal)}
                   </Button>
+                  <Button wide look="soft" icon="plan" disabled={!n} onClick={() => setPlan(true)}>
+                    Plan for later
+                  </Button>
                 </Card>
                 <Card>
                   <H2>What is in it</H2>
@@ -160,6 +165,7 @@ export function RecipePage() {
               </div>
               {n && <NutritionLabel nutrients={n} caption={r.kind === 'meal' ? 'The whole meal' : describeAmount(amount, f)} />}
             </div>
+            {plan && <PlanSheet start={f} amount={amount} meal={meal} onClose={() => setPlan(false)} />}
             <Confirm
               open={gone}
               onClose={() => setGone(false)}
