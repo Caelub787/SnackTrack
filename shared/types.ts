@@ -1,0 +1,189 @@
+import type { Amount, Food, FoodData, Nutrients } from './nutrition.ts'
+import type { ActivityKey, GoalType, NutrientGoal, Sex } from './goals.ts'
+import type { Meal } from './config.ts'
+import type { WarningResult } from './allergens.ts'
+
+export interface PersonSettings {
+  units: 'us' | 'metric'
+  theme: 'system' | 'light' | 'dark'
+  fun: 'full' | 'calm' | 'off'
+  show: 'both' | 'points' | 'calories'
+  sound: boolean
+  hideChip: boolean
+}
+export const DEFAULT_SETTINGS: PersonSettings = {
+  units: 'us',
+  theme: 'system',
+  fun: 'full',
+  show: 'both',
+  sound: false,
+  hideChip: false,
+}
+
+export interface RecipeItem {
+  ref: string | null
+  name: string
+  brand: string | null
+  amount: Amount
+  /** A copy of the food, so the recipe keeps working if the product changes. */
+  food: FoodData
+  zero: boolean
+}
+
+export interface Person {
+  id: string
+  name: string
+  color: number
+  timeZone: string
+  settings: PersonSettings
+  shareWeight: boolean
+  shareNotes: boolean
+  shareDiary: boolean
+  familyCanLog: boolean
+  /** true for profiles without a login */
+  managed: boolean
+  mine: boolean
+}
+
+export interface Goals {
+  goal: GoalType
+  sex: Sex | null
+  birthDate: string | null
+  heightCm: number | null
+  activity: ActivityKey
+  pregnant: boolean
+  paceLb: number
+  targetWeightKg: number | null
+  targetDate: string | null
+  dailyCalories: number | null
+  dailyPoints: number | null
+  weeklyExtraPoints: number
+  waterMl: number
+  nutrientGoals: NutrientGoal[]
+  diet: string
+  allergens: string[]
+  customIngredients: string[]
+}
+
+export interface Me {
+  user: { id: string; email: string; verified: boolean; isAdmin: boolean }
+  csrf: string
+  person: Person
+  managed: Person[]
+  families: { id: string; name: string; isOwner: boolean }[]
+  emailReady: boolean
+}
+
+export interface Entry {
+  id: string
+  date: string
+  meal: Meal
+  name: string
+  brand: string | null
+  ref: string | null
+  amount: Amount | null
+  food: Omit<FoodData, 'ingredients' | 'allergens'> | null
+  nutrients: Nutrients
+  points: number | null
+  pointsMode: 'auto' | 'manual' | 'zero'
+  createdAt: string
+  /** Set on the phone while the entry waits to be sent. */
+  pending?: boolean
+}
+
+export interface Day {
+  person: { id: string; name: string; color: number }
+  date: string
+  today: string
+  access: Access
+  entries: Entry[]
+  waterMl: number
+  note: string | null
+  weightKg: number | null
+  goals: Goals
+  /** Points used over the daily budget so far this week. */
+  weekExtraUsed: number
+  protected: boolean
+  /** Set on the phone when this day could not be loaded, so older entries may be missing. */
+  unloaded?: boolean
+}
+
+export interface Access {
+  /** Can change settings and goals. */
+  manage: boolean
+  /** Can add and change diary entries. */
+  log: boolean
+  diary: boolean
+  weight: boolean
+  notes: boolean
+}
+
+export type LookupResult =
+  | { status: 'found'; food: Food }
+  | { status: 'not_found'; gtin: string }
+  /** The server could not ask Open Food Facts, so the browser should try. */
+  | { status: 'try_browser'; gtin: string }
+  | { status: 'unavailable'; gtin: string }
+
+export interface FoodView {
+  food: Food
+  favorite: boolean
+  /** null means the person has not changed the default. */
+  zero: boolean | null
+  warnings: WarningResult
+  family: { personId: string; name: string; color: number; warnings: WarningResult }[]
+  /** A shared version exists under the private one. */
+  hasShared: boolean
+}
+
+export interface Recipe {
+  id: string
+  kind: 'recipe' | 'meal'
+  name: string
+  servings: number
+  items: RecipeItem[]
+  familyId: string | null
+  mine: boolean
+  ownerName: string
+  perServing: Nutrients
+}
+
+export interface FamilyMemberCard {
+  personId: string
+  name: string
+  color: number
+  managed: boolean
+  isOwner: boolean
+  isMe: boolean
+  mine: boolean
+  shareDiary: boolean
+  today: string
+  calories: number | null
+  points: number | null
+  dailyCalories: number | null
+  dailyPoints: number | null
+  waterMl: number | null
+  waterGoalMl: number
+  protected: boolean
+  diet: string
+  allergens: string[]
+  customIngredients: string[]
+}
+
+export interface FamilyDetail {
+  id: string
+  name: string
+  isOwner: boolean
+  members: FamilyMemberCard[]
+  invites: { id: string; code: string; expiresAt: string }[]
+}
+
+export interface Progress {
+  person: { id: string; name: string }
+  days: { date: string; calories: number | null; points: number | null; entries: number }[]
+  weeks: { start: string; calories: number | null; points: number | null; daysLogged: number }[]
+  weights: { date: string; kg: number }[] | null
+  goals: Goals
+  protected: boolean
+  access: Access
+}

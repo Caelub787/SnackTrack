@@ -1,0 +1,27 @@
+import { randomBytes } from 'node:crypto'
+
+const isProd = process.env.NODE_ENV === 'production'
+function need(name: string): string {
+  const v = process.env[name]?.trim()
+  if (!v) throw new Error(`Missing environment variable ${name}. See .env.example.`)
+  return v
+}
+const opt = (name: string) => process.env[name]?.trim() || null
+
+export const env = {
+  isProd,
+  port: Number(process.env.PORT ?? 3000),
+  databaseUrl: need('DATABASE_URL'),
+  sessionSecret: isProd ? need('SESSION_SECRET') : (opt('SESSION_SECRET') ?? randomBytes(32).toString('hex')),
+  appUrl: (opt('APP_URL') ?? opt('RENDER_EXTERNAL_URL') ?? 'http://localhost:5173').replace(/\/+$/, ''),
+  adminEmail: opt('ADMIN_EMAIL')?.toLowerCase() ?? null,
+  contactEmail: opt('CONTACT_EMAIL'),
+  usdaKey: opt('USDA_API_KEY'),
+  brevoKey: opt('BREVO_API_KEY'),
+  emailFrom: opt('EMAIL_FROM'),
+  /** Only tests change these. */
+  offUrl: opt('OFF_BASE_URL') ?? 'https://world.openfoodfacts.org',
+  usdaUrl: opt('USDA_BASE_URL') ?? 'https://api.nal.usda.gov/fdc/v1',
+  brevoUrl: opt('BREVO_BASE_URL') ?? 'https://api.brevo.com/v3',
+}
+export const emailReady = () => !!(env.brevoKey && env.emailFrom)
