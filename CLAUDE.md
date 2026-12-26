@@ -42,7 +42,7 @@ Tests need `TEST_DATABASE_URL` (default `postgres://postgres@localhost:5544/snac
   - `points.ts`, `barcode.ts`, `allergens.ts`, `goals.ts`, `dates.ts`, `produce.ts`
 - `server/` `app.ts` builds the API. `lib/access.ts` is the only place that decides who can see a person. `food/lookup.ts` has the lookup order.
 - `web/src/` the React app. `motion.ts` holds every spring and timing. `chip/` holds the mascot. `offline.ts` holds the queue for entries made offline.
-- `scripts/` importer, seed, migrate, icons. `tests/tools/gallery.mjs` builds one page with every Chip animation. `tests/tools/chip-check.ts` finds jumps in his animations, run it after changing a scene. `tests/tools/chip-sheet.tsx` makes still pictures of any scene.
+- `scripts/` importer, seed, migrate, icons. `npm run icons` draws the logo and every icon from the real Chip. `tests/tools/gallery.mjs` builds one page with every Chip animation. `tests/tools/chip-check.ts` finds jumps in his animations, run it after changing a scene. `tests/tools/chip-sheet.tsx` makes still pictures of any scene.
 
 ## Database design
 
@@ -52,6 +52,8 @@ Tests need `TEST_DATABASE_URL` (default `postgres://postgres@localhost:5544/snac
 - `off_foods`: saved Open Food Facts rows. `server_checked` is false when a browser sent the values.
 - `products` and `product_versions`: shared products and fixes. A fix of an Open Food Facts row stores only the changed groups.
 - `private_foods`: "Only change mine".
+- `off_photos`: the link to a product's front picture on Open Food Facts. The picture itself loads from their site. A row with no link means they have none.
+- `user_photos`: small JPEGs that people took, made small on the phone first. One per barcode (`gtin:<14 digits>`), or per food ref when there is no barcode. A private food's photo is only for its owner.
 - `entries`: the diary. Each one holds a copy of the food, so product edits never change old days. The id is made on the phone, so a resend cannot add it twice.
 - Food refs look like `usda:<gtin14 or fdc id>`, `off:<gtin14>`, `shared:<uuid>`, `mine:<uuid>`, `recipe:<uuid>`.
 - Barcodes are always stored as 14 digits padded with zeros.

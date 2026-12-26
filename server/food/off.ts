@@ -6,7 +6,7 @@ import { env } from '../env.ts'
 import { SourceDown } from './usda.ts'
 
 export const OFF_FIELDS =
-  'code,product_name,product_name_en,generic_name,brands,nutrition,nutriments,nutrition_data_per,serving_size,serving_quantity,serving_quantity_unit,product_quantity_unit,ingredients_text,ingredients_text_en,allergens_tags,traces_tags'
+  'code,product_name,product_name_en,generic_name,brands,nutrition,nutriments,nutrition_data_per,serving_size,serving_quantity,serving_quantity_unit,product_quantity_unit,ingredients_text,ingredients_text_en,allergens_tags,traces_tags,image_front_url'
 /** v3.6 is the current version. The parser also reads the older nutrition format. */
 export const offPath = (gtin: string) => `/api/v3.6/product/${displayBarcode(gtin)}.json?fields=${OFF_FIELDS}`
 
@@ -66,24 +66,47 @@ async function offFetch(path: string, queue: RateQueue): Promise<{ status: numbe
 }
 
 /** Returns null only when Open Food Facts clearly says it does not have the product. */
-export async function offLookup(gtin: string): Promise<FoodData | null> {
+export async function offLookup(gtin: string): Promise<{ data: FoodData; photo: string | null } | null> {
   const { status, json } = await offFetch(offPath(gtin), offReads)
   if (json?.result?.id === 'product_not_found') return null
   if (status === 404) throw new SourceDown('off')
   if (!json?.product) throw new SourceDown('off')
-  return parseOff(json.product)
+  const data = parseOff(json.product)
+  return data && { data, photo: offPhotoUrl(json.product) }
+}
+
+/** Only links to their own picture server are kept. */
+export const offPhotoUrl = (p: any): string | null => {
+  const u = p?.image_front_url
+  return typeof u === 'string' && u.length < 300 && /^https:\/\/images\.openfoodfacts\.org\/images\/products\/[\w/.-]+\.jpg$/.test(u) && !u.includes('..') ? u : null
+}
+export const offPhotos = new RateQueue(4, 0)
+/**
+ * Asks for the front pictures of many barcodes in one request.
+ * A barcode that is missing from the answer has no picture there.
+ */
+export async function offPhotoLookup(gtins: string[]): Promise<Map<string, string | null>> {
+  const params = new URLSearchParams({ code: gtins.map(displayBarcode).join(','), fields: 'code,image_front_url', page_size: '50' })
+  const { status, json } = await offFetch(`/api/v2/search?${params}`, offPhotos)
+  if (status === 404 || !Array.isArray(json?.products)) throw new SourceDown('off')
+  const out = new Map<string, string | null>(gtins.map((g) => [g, null]))
+  for (const p of json.products) {
+    const gtin = normalizeDataBarcode(String(p?.code ?? ''))
+    if (gtin && out.has(gtin)) out.set(gtin, offPhotoUrl(p))
+  }
+  return out
 }
 
 /** Full text search. Open Food Facts only has this on the older search page, not in v3. */
-export async function offSearch(q: string): Promise<{ gtin: string; data: FoodData }[]> {
+export async function offSearch(q: string): Promise<{ gtin: string; data: FoodData; photo: string | null }[]> {
   const params = new URLSearchParams({ search_terms: q, search_simple: '1', action: 'process', json: '1', page_size: '24', fields: OFF_FIELDS })
   const { status, json } = await offFetch(`/cgi/search.pl?${params}`, offSearches)
   if (status === 404 || !Array.isArray(json?.products)) throw new SourceDown('off')
-  const out: { gtin: string; data: FoodData }[] = []
+  const out: { gtin: string; data: FoodData; photo: string | null }[] = []
   for (const p of json.products) {
     const gtin = normalizeDataBarcode(String(p?.code ?? ''))
     const data = gtin && parseOff(p)
-    if (gtin && data && !out.some((o) => o.gtin === gtin)) out.push({ gtin, data })
+    if (gtin && data && !out.some((o) => o.gtin === gtin)) out.push({ gtin, data, photo: offPhotoUrl(p) })
   }
   return out
 }

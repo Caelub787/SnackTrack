@@ -5,6 +5,7 @@ import { type Food, type FoodData, NUTRIENT_KEYS } from '../../shared/nutrition.
 import type { LookupResult } from '../../shared/types.ts'
 import { db, schema as s } from '../db/index.ts'
 import { offLookup, offSearch } from './off.ts'
+import { saveOffPhoto } from './photos.ts'
 import { hasRoom, SourceDown, usdaIngredients, usdaLive, usdaToFood } from './usda.ts'
 
 type ProductRow = typeof s.products.$inferSelect
@@ -135,8 +136,10 @@ export async function resolveFood(ref: string, userId: string): Promise<{ food: 
 
 const usable = (f: FoodData) => f.nutrients.calories !== null || NUTRIENT_KEYS.filter((k) => f.nutrients[k] !== null).length >= 3
 
-export async function saveOff(gtin: string, data: FoodData, serverChecked: boolean) {
+/** `photo` is left out when a browser sent the values, because only the server's own answer is kept for pictures. */
+export async function saveOff(gtin: string, data: FoodData, serverChecked: boolean, photo?: string | null) {
   if (!(await hasRoom())) return
+  if (photo !== undefined) await saveOffPhoto(gtin, photo)
   await db
     .insert(s.offFoods)
     .values({ gtin, data, serverChecked })
@@ -162,9 +165,10 @@ export async function lookupBarcode(gtin: string, userId: string, opts: { browse
   let offDown = false
   let partial: Food | null = saved ? offToFood(saved) : null
   try {
-    const data = await offLookup(gtin)
+    const found = await offLookup(gtin)
+    const data = found?.data
     if (data) {
-      await saveOff(gtin, data, true)
+      await saveOff(gtin, data, true, found.photo)
       const food = offToFood({ gtin, data, fetchedAt: new Date() })
       if (usable(data)) return { status: 'found', food }
       partial = food
@@ -236,6 +240,6 @@ export async function searchFoods(q: string, userId: string, limit = 40): Promis
 
 export async function searchOff(q: string): Promise<Food[]> {
   const found = await offSearch(q)
-  for (const f of found) await saveOff(f.gtin, f.data, true)
+  for (const f of found) await saveOff(f.gtin, f.data, true, f.photo)
   return found.map(offToFood)
 }

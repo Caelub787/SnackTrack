@@ -58,7 +58,7 @@ export function DayScreen({ personId, name, startDate, mine }: { personId: strin
           mine && people.length > 1 ? (
             <div className="flex gap-1" role="group" aria-label="Pick whose diary to use">
               {people.map((x) => (
-                <button key={x.id} type="button" aria-pressed={x.id === personId} aria-label={`Use ${x.name}'s diary`} title={x.name} onClick={() => setWho(x.id)} className={cx('rounded-2xl border-[3px] p-0.5', x.id === personId ? 'border-brand' : 'border-transparent opacity-60')}>
+                <button key={x.id} type="button" aria-pressed={x.id === personId} aria-label={`Use ${x.name}'s diary`} title={x.name} onClick={() => setWho(x.id)} className={cx('rounded-2xl border-2 p-0.5', x.id === personId ? 'border-brand' : 'border-transparent opacity-60')}>
                   <Avatar name={x.name} color={x.color} size={40} />
                 </button>
               ))}
@@ -82,9 +82,9 @@ export function DayScreen({ personId, name, startDate, mine }: { personId: strin
             go(i.offset.x > 0 ? -1 : 1)
           }}
         >
-          <div className="mb-4 flex items-center rounded-[22px] bg-card shadow-card">
+          <div className="mb-4 flex items-center rounded-2xl bg-card shadow-card">
             <IconButton icon="back" label="Day before" onClick={() => go(-1)} />
-            <button type="button" className="num min-h-12 flex-1 text-[21px]" onClick={() => (setDir(date > today ? -1 : 1), setDate(today))} aria-label={date === today ? 'Today' : `${prettyDate(date, today)}. Tap to go back to today`}>
+            <button type="button" className="num min-h-12 flex-1 text-[18px]" onClick={() => (setDir(date > today ? -1 : 1), setDate(today))} aria-label={date === today ? 'Today' : `${prettyDate(date, today)}. Tap to go back to today`}>
               {prettyDate(date, today)}
             </button>
             <IconButton icon="next" label="Day after" onClick={() => go(1)} />
@@ -149,7 +149,7 @@ function DayBody({ day, mine, stale }: { day: Day; mine?: boolean; stale: unknow
           </Item>
           {day.access.log && (
             <Item className="grid grid-cols-2 gap-3 lg:hidden">
-              <LinkButton to="/scan" icon="scan" className="col-span-2 min-h-16 text-[20px]">
+              <LinkButton to="/scan" icon="scan" className="col-span-2 min-h-13 text-[18px]">
                 Scan a barcode
               </LinkButton>
               <LinkButton to="/search" look="soft" icon="search" small className="min-h-13">
@@ -221,15 +221,15 @@ function Summary({ day, points, calories, unknown, missingCal }: { day: Day; poi
           <div className="num text-[40px] leading-none">
             <Roll value={left === null ? used : Math.max(0, left)} />
           </div>
-          <div className="text-[14px] font-extrabold">{left === null ? `${word}` : `${word} left`}</div>
+          <div className="text-[14px] font-bold">{left === null ? `${word}` : `${word} left`}</div>
         </Ring>
         <div className="min-w-0 flex-1">
           {left !== null && left < 0 ? (
-            <p className="num text-[20px]">
+            <p className="num text-[18px]">
               {formatNumber(-left, 0)} over, and that is okay
             </p>
           ) : (
-            <p className="num text-[20px]">{goal === null ? 'So far' : left === 0 ? 'Right on your goal' : used === 0 ? 'Fresh bag, fresh day' : 'Looking good'}</p>
+            <p className="num text-[18px]">{goal === null ? 'So far' : left === 0 ? 'Right on your goal' : used === 0 ? 'Fresh bag, fresh day' : 'Looking good'}</p>
           )}
           <p className="text-dim font-semibold">
             {goal === null ? 'No daily goal set.' : `${formatNumber(used, 0)} of ${goal} ${word} used`}
@@ -266,7 +266,7 @@ function Nutrients({ day, total, missing }: { day: Day; total: ReturnType<typeof
     <Card>
       <div className="mb-2 flex items-center">
         <H2 className="flex-1">Nutrients</H2>
-        <button type="button" className="text-brand-text min-h-11 rounded-xl px-2 font-extrabold" onClick={() => setAll(true)}>
+        <button type="button" className="text-brand-text min-h-11 rounded-xl px-2 font-bold" onClick={() => setAll(true)}>
           See all
         </button>
       </div>
@@ -299,15 +299,37 @@ function Nutrients({ day, total, missing }: { day: Day; total: ReturnType<typeof
 }
 
 /* ---------- water ---------- */
+const ML_PER_OZ = 29.5735
 function Water({ day, units }: { day: Day; units: 'us' | 'metric' }) {
   const goal = day.goals.waterMl
   const level = Math.min(1, goal ? day.waterMl / goal : 0)
   const fun = useFun()
-  const cup = units === 'us' ? 237 : 250
+  const us = units === 'us'
+  const unit = us ? 'fl oz' : 'ml'
+  const toMl = (n: number) => (us ? Math.round(n * ML_PER_OZ) : Math.round(n))
+  const [other, setOther] = useState(false)
+  const [typed, setTyped] = useState<number | null>(null)
+  // The last size someone typed stays as a button of its own.
+  const [own, setOwn] = useState<number | null>(() => Number(localStorage.getItem(`water-size-${units}`)) || null)
+  const [last, setLast] = useState<number | null>(null)
+  const sizes = [...new Set([...(us ? [8, 12, 16, 20] : [250, 350, 500, 750]), ...(own ? [own] : [])])].sort((x, y) => x - y)
   const add = (ml: number) => {
     addWater(day.person.id, day.date, ml)
+    setLast(ml > 0 ? ml : null)
     buzz()
     pop()
+  }
+  const back = Math.min(last ?? toMl(sizes[0]!), day.waterMl)
+  const ok = typed !== null && typed > 0 && toMl(typed) <= 5000
+  const sendTyped = (sign: 1 | -1) => {
+    const ml = toMl(typed!)
+    add(sign === 1 ? ml : -Math.min(ml, day.waterMl))
+    if (sign === 1) {
+      localStorage.setItem(`water-size-${units}`, String(typed))
+      setOwn(typed)
+    }
+    setOther(false)
+    setTyped(null)
   }
   return (
     <Card className="relative overflow-hidden">
@@ -320,19 +342,37 @@ function Water({ day, units }: { day: Day; units: 'us' | 'metric' }) {
       <div className="relative flex items-center gap-3">
         <div className="flex-1">
           <H2>Water</H2>
-          <p className="font-bold">
+          <p className="font-bold" data-water>
             {waterText(day.waterMl, units)} <span className="font-semibold">of {waterText(goal, units)}</span>
           </p>
         </div>
-        {day.access.log && (
-          <>
-            <IconButton icon="minus" label="Take away a cup of water" disabled={day.waterMl <= 0} onClick={() => add(-Math.min(cup, day.waterMl))} className="bg-card/80" />
-            <Button small look="plain" icon="drop" onClick={() => add(cup)} aria-label="Add a cup of water">
-              1 cup
-            </Button>
-          </>
-        )}
+        {day.access.log && <IconButton icon="minus" label={`Take away ${waterText(back, units)} of water`} disabled={day.waterMl <= 0} onClick={() => add(-back)} className="bg-card/80" />}
       </div>
+      {day.access.log && (
+        <div className="relative mt-3 flex flex-wrap gap-2">
+          {sizes.map((n) => (
+            <Button key={n} small look="plain" onClick={() => add(toMl(n))} aria-label={`Add ${n} ${unit} of water`} className="flex-1 px-2 whitespace-nowrap">
+              {n} {us ? 'oz' : 'ml'}
+            </Button>
+          ))}
+          <Button small look="soft" icon="drop" onClick={() => setOther(true)} className="flex-1">
+            Other
+          </Button>
+        </div>
+      )}
+      <Sheet open={other} onClose={() => setOther(false)} title="How much water?">
+        <Field label={us ? 'Fluid ounces' : 'Milliliters'} hint={us ? 'Up to 169 at a time.' : 'Up to 5000 at a time.'}>
+          <NumberInput inputMode="decimal" autoFocus value={typed} onChange={setTyped} />
+        </Field>
+        <div className="mt-4 grid gap-2">
+          <Button wide icon="plus" disabled={!ok} onClick={() => sendTyped(1)}>
+            Add it
+          </Button>
+          <Button wide look="plain" icon="minus" disabled={!ok || day.waterMl <= 0} onClick={() => sendTyped(-1)}>
+            Take it away
+          </Button>
+        </div>
+      </Sheet>
     </Card>
   )
 }
@@ -351,7 +391,7 @@ function Note({ day }: { day: Day }) {
         <Icon name="note" className="text-brand-text" />
         <H2 className="flex-1">Note</H2>
         {day.access.manage && (
-          <button type="button" className="text-brand-text min-h-11 rounded-xl px-2 font-extrabold" onClick={() => (setText(day.note ?? ''), setOpen(true))}>
+          <button type="button" className="text-brand-text min-h-11 rounded-xl px-2 font-bold" onClick={() => (setText(day.note ?? ''), setOpen(true))}>
             {day.note ? 'Change' : 'Write one'}
           </button>
         )}
@@ -484,7 +524,7 @@ function EntryRow({ entry: e, day, onEdit }: { entry: Entry; day: Day; onEdit: (
   return (
     <motion.li data-row data-entry={e.id} className="relative overflow-hidden" initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={spring.soft}>
       {can && (
-        <motion.div aria-hidden="true" style={{ opacity: show }} className="absolute inset-y-1 right-2 left-1/3 flex items-center justify-end gap-2 rounded-2xl bg-coral-soft pr-5 font-extrabold text-coral-text">
+        <motion.div aria-hidden="true" style={{ opacity: show }} className="absolute inset-y-1 right-2 left-1/3 flex items-center justify-end gap-2 rounded-2xl bg-coral-soft pr-5 font-bold text-coral-text">
           Remove <Icon name="trash" />
         </motion.div>
       )}
@@ -501,9 +541,9 @@ function EntryRow({ entry: e, day, onEdit }: { entry: Entry; day: Day; onEdit: (
         }}
         className="relative touch-pan-y bg-card"
       >
-        <button type="button" onClick={() => !moved.current && onEdit()} className="flex min-h-15 w-full items-center gap-3 px-4 py-2 text-left hover:bg-soft/60">
+        <button type="button" onClick={() => !moved.current && onEdit()} className="flex min-h-13 w-full items-center gap-3 px-4 py-2 text-left hover:bg-soft/60">
           <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 font-extrabold break-words">{e.name}</span>
+            <span className="line-clamp-2 font-bold break-words">{e.name}</span>
             <span className="text-dim block truncate text-[14px] font-semibold">{e.pending ? 'Waiting to send' : line}</span>
           </span>
           {s.points && <PointsTag points={e.points} />}
@@ -670,7 +710,7 @@ function PullChip({ pull }: { pull: number }): ReactNode {
               }}
             />
           )}
-          <span className="text-dim pb-3 font-extrabold">{busy ? 'Getting the latest...' : pull > 70 ? 'Let go to refresh' : 'Keep pulling'}</span>
+          <span className="text-dim pb-3 font-bold">{busy ? 'Getting the latest...' : pull > 70 ? 'Let go to refresh' : 'Keep pulling'}</span>
         </div>
       )}
     </motion.div>

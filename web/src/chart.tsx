@@ -112,7 +112,7 @@ export function TimeChart({ points, kind, unit, digits = 0, goal, title }: { poi
           </div>
         )}
       </div>
-      <button type="button" aria-expanded={table} onClick={() => setTable(!table)} className="text-brand-text min-h-11 rounded-xl font-extrabold">
+      <button type="button" aria-expanded={table} onClick={() => setTable(!table)} className="text-brand-text min-h-11 rounded-xl font-bold">
         {table ? 'Hide the list' : 'Show as a list'}
       </button>
       {table && (

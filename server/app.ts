@@ -17,6 +17,7 @@ import { authRoutes } from './routes/auth.ts'
 import { familyRoutes } from './routes/families.ts'
 import { foodRoutes } from './routes/foods.ts'
 import { peopleRoutes } from './routes/people.ts'
+import { photoRoutes } from './routes/photos.ts'
 
 /** These work without a session, so they have no CSRF token. The origin check covers them. */
 const PUBLIC = new Set(['/api/auth/signup', '/api/auth/login', '/api/auth/verify', '/api/auth/forgot', '/api/auth/reset'])
@@ -32,7 +33,8 @@ export async function buildApp(opts: { webDir?: string; quiet?: boolean } = {}) 
         // The barcode reader is WebAssembly.
         scriptSrc: ["'self'", "'wasm-unsafe-eval'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
-        imgSrc: ["'self'", 'data:', 'blob:'],
+        // Product pictures load straight from Open Food Facts.
+        imgSrc: ["'self'", 'data:', 'blob:', 'https://images.openfoodfacts.org'],
         fontSrc: ["'self'"],
         connectSrc: ["'self'", new URL(env.offUrl).origin],
         mediaSrc: ["'self'", 'blob:'],
@@ -94,6 +96,7 @@ export async function buildApp(opts: { webDir?: string; quiet?: boolean } = {}) 
   await app.register(peopleRoutes)
   await app.register(familyRoutes)
   await app.register(foodRoutes)
+  await app.register(photoRoutes)
   await app.register(adminRoutes)
 
   const web = opts.webDir ?? path.resolve('dist/web')

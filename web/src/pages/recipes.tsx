@@ -53,8 +53,8 @@ export function Recipes() {
                 return (
                   <Item key={r.id}>
                     <Card tilt className="flex items-center gap-3">
-                      <button type="button" className="min-h-14 min-w-0 flex-1 text-left" onClick={() => nav(`/recipes/${r.id}`)}>
-                        <span className="block text-[18px] font-extrabold break-words">{r.name}</span>
+                      <button type="button" className="min-h-12 min-w-0 flex-1 text-left" onClick={() => nav(`/recipes/${r.id}`)}>
+                        <span className="block text-[18px] font-bold break-words">{r.name}</span>
                         <span className="text-dim block text-[14px] font-semibold">
                           {[r.mine ? null : `From ${r.ownerName}`, r.kind === 'meal' ? `${r.items.length} ${r.items.length === 1 ? 'food' : 'foods'}` : `Makes ${formatNumber(r.servings, 2)}`, s.calories && foodLine(f, { qty: 1, unit: 'serving' }, true).split(', ')[1]].filter(Boolean).join(' · ')}
                         </span>
@@ -119,7 +119,7 @@ export function RecipePage() {
                 <Card className="grid gap-3">
                   <div className="flex items-center gap-3">
                     {s.points && <PointsTag points={pointsOf(n, f.zeroDefault)} big />}
-                    <p className="num text-[22px]">{s.calories && (n?.calories == null ? 'Calories not listed' : `${formatNumber(n.calories, 0)} calories`)}</p>
+                    <p className="num text-[20px]">{s.calories && (n?.calories == null ? 'Calories not listed' : `${formatNumber(n.calories, 0)} calories`)}</p>
                   </div>
                   {r.kind === 'recipe' && <AmountPicker food={f} value={amount} onChange={setAmount} />}
                   <MealPicker value={meal} onChange={setMeal} />
@@ -127,7 +127,7 @@ export function RecipePage() {
                     wide
                     icon="plus"
                     disabled={!n}
-                    className="min-h-16 text-[20px]"
+                    className="min-h-13 text-[18px]"
                     onClick={() => {
                       if (r.kind === 'meal') logMeal(r, meal)
                       else {
@@ -270,7 +270,7 @@ function Builder({ start }: { start?: Recipe }) {
             <ul className="mt-1">
               {items.map((i, n) => (
                 <li key={n} className="border-line flex items-center gap-1 border-t-2 first:border-0">
-                  <button type="button" className="min-h-14 min-w-0 flex-1 py-2 text-left" onClick={() => setEdit(n)}>
+                  <button type="button" className="min-h-12 min-w-0 flex-1 py-2 text-left" onClick={() => setEdit(n)}>
                     <b className="block break-words">{i.name}</b>
                     <span className="text-dim text-[14px] font-semibold">{foodLine(i.food, i.amount, s.calories)}</span>
                   </button>
@@ -297,7 +297,7 @@ function Builder({ start }: { start?: Recipe }) {
             </>
           )}
           {error && <Alert>{error}</Alert>}
-          <Button wide busy={busy} onClick={() => void save()} className="min-h-16 text-[20px]">
+          <Button wide busy={busy} onClick={() => void save()} className="min-h-13 text-[18px]">
             Save
           </Button>
         </div>

@@ -57,7 +57,7 @@ function Body({ d, mine }: { d: Data; mine: boolean }) {
                 <H2>Weight</H2>
                 {last && (
                   <p className="text-dim font-semibold">
-                    <b className="num text-ink text-[24px]">
+                    <b className="num text-ink text-[21px]">
                       {formatNumber(show(last.kg), 1)} {unit}
                     </b>
                     {change !== null && `, ${Math.abs(change) < 0.05 ? 'steady' : `${change < 0 ? 'down' : 'up'} ${formatNumber(Math.abs(change), 1)} ${unit}`} since ${prettyDate(first!.date)}`}
@@ -195,7 +195,7 @@ function WeightSheet({ open, onClose, d }: { open: boolean; onClose: () => void;
       >
         <DatePicker value={date} today={today} onChange={(x) => x <= today && setDate(x)} />
         <Field label={`Weight in ${us ? 'pounds' : 'kilograms'}`} hint="Weight goes up and down from day to day. That is normal.">
-          <NumberInput value={v} onChange={setV} className="num text-center text-[28px]" placeholder={old ? formatNumber(us ? kgToLb(old.kg) : old.kg, 1) : ''} />
+          <NumberInput value={v} onChange={setV} className="num text-center text-[24px]" placeholder={old ? formatNumber(us ? kgToLb(old.kg) : old.kg, 1) : ''} />
         </Field>
         <Button type="submit" wide busy={busy} disabled={!kg || kg < 1 || kg > 500}>
           Save

@@ -54,3 +54,9 @@ Small choices made while building, and why.
 35. The full USDA import of October 2026 came to 256 MB with ingredients, far under the 700 MB stop.
 36. Chip is a turquoise bag, and the buttons use a darker turquoise so white text stays easy to read. He has chips sticking out of his top. Each of his colors can be changed with a CSS variable, so another color is a small change.
 37. His animations are whole poses with smooth curves between them, and his hands swing around the shoulder like an arm does. A script steps through every scene and fails on any jump.
+38. Product photos from Open Food Facts are never copied. We keep only the link, in its own table, and the phone loads the picture from their site.
+39. Photos from people are shrunk on the phone to about 480 pixels and 60 KB, then kept in Postgres. That needs no new service. They stop at 80 MB in total.
+40. A photo works like a shared product. Anyone signed in can add, change, or remove one, and a private food's photo is only for its owner.
+41. Search asks Open Food Facts for the photos of a whole result list in one request, at most 4 times a minute. A failed request is not saved, so it is asked again later.
+42. Water takes any amount. The last size someone typed stays as a button.
+43. The look is lighter: thin edges, flat buttons, and the round display font is only used for the app name.

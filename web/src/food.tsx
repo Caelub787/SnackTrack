@@ -7,6 +7,7 @@ import { type Amount, type AmountUnit, availableUnits, defaultAmount, describeAm
 import { calcPoints } from '@shared/points.ts'
 import { addDays, mealName, MEALS, pointsOf, remember, target, useSettings, useTarget, useZeroMap } from './data.ts'
 import { spring } from './motion.ts'
+import { Thumb } from './photo.tsx'
 import { Choice, cx, IconButton, NumberInput, Roll, Select } from './ui.tsx'
 import { prettyDate } from '@shared/dates.ts'
 
@@ -15,9 +16,9 @@ export const SOURCE: Record<Food['source'], string> = { mine: 'Only you see this
 /** The gold tag with points. "?" means a needed number is missing. */
 export function PointsTag({ points, big }: { points: number | null; big?: boolean }) {
   return (
-    <span className={cx('num inline-flex shrink-0 flex-col items-center justify-center rounded-2xl bg-chip leading-none text-[#2b1b3d]', big ? 'min-w-20 px-3 py-2 text-[34px]' : 'min-w-13 px-2 py-1.5 text-[21px]')}>
+    <span className={cx('num inline-flex shrink-0 flex-col items-center justify-center rounded-2xl bg-chip leading-none text-[#2b1b3d]', big ? 'min-w-20 px-3 py-2 text-[34px]' : 'min-w-13 px-2 py-1.5 text-[18px]')}>
       <span aria-hidden="true">{points === null ? '?' : <Roll value={points} />}</span>
-      <span aria-hidden="true" className={cx('font-sans font-extrabold', big ? 'text-[13px]' : 'text-[11px]')}>
+      <span aria-hidden="true" className={cx('font-sans font-bold', big ? 'text-[13px]' : 'text-[11px]')}>
         {points === 1 ? 'point' : 'points'}
       </span>
       <span className="sr-only">{points === null ? 'Points unknown' : `${points} points`}</span>
@@ -26,9 +27,9 @@ export function PointsTag({ points, big }: { points: number | null; big?: boolea
 }
 export function CalTag({ calories }: { calories: number | null }) {
   return (
-    <span className="num inline-flex min-w-13 shrink-0 flex-col items-center rounded-2xl bg-teal-soft px-2 py-1.5 text-[21px] leading-none text-teal-text">
+    <span className="num inline-flex min-w-13 shrink-0 flex-col items-center rounded-2xl bg-teal-soft px-2 py-1.5 text-[18px] leading-none text-teal-text">
       {calories === null ? '?' : formatNumber(calories, 0)}
-      <span className="font-sans text-[11px] font-extrabold">cal</span>
+      <span className="font-sans text-[11px] font-bold">cal</span>
     </span>
   )
 }
@@ -47,16 +48,17 @@ export function FoodCard({ food, onAdd, onPick }: { food: Food; onAdd?: (f: Food
   const points = pointsOf(nutrientsFor(food, amount), zero(food))
   const inside = (
     <>
+      <Thumb food={food} />
       <span className="min-w-0 flex-1 text-left">
-        <span className="line-clamp-2 text-[17px] leading-snug font-extrabold break-words">{food.name}</span>
+        <span className="line-clamp-2 text-[16px] leading-snug font-bold break-words">{food.name}</span>
         <span className="text-dim block truncate text-[14px] font-semibold">{[food.brand, foodLine(food, amount, s.calories)].filter(Boolean).join(' · ')}</span>
       </span>
       {s.points ? <PointsTag points={points} /> : <CalTag calories={nutrientsFor(food, amount)?.calories ?? null} />}
     </>
   )
-  const box = 'flex min-w-0 flex-1 items-center gap-3 p-3 pl-4'
+  const box = 'flex min-w-0 flex-1 items-center gap-3 p-3'
   return (
-    <motion.div layoutId={`food-${food.ref}`} transition={spring.page} whileHover={{ y: -3 }} className="flex items-center rounded-[22px] bg-card shadow-card" data-food={food.ref}>
+    <motion.div layoutId={`food-${food.ref}`} transition={spring.page} whileHover={{ y: -3 }} className="flex items-center rounded-2xl bg-card shadow-card" data-food={food.ref}>
       {onPick ? (
         <button type="button" className={box} onClick={() => onPick(food)}>
           {inside}
@@ -106,7 +108,7 @@ export function AmountPicker({ food, value, onChange }: { food: FoodData; value:
     <div className="grid gap-3">
       <div className="flex items-stretch gap-2">
         <IconButton icon="minus" label="Less" className="h-14 bg-brand-soft text-brand-text" disabled={value.qty <= step / 2} onClick={() => set(value.qty > step ? value.qty - step : value.qty / 2)} />
-        <NumberInput aria-label="Amount" value={value.qty || null} onChange={(v) => onChange({ ...value, qty: v ?? 0 })} className="num w-20 min-w-0 flex-1 text-center text-[22px]" />
+        <NumberInput aria-label="Amount" value={value.qty || null} onChange={(v) => onChange({ ...value, qty: v ?? 0 })} className="num w-20 min-w-0 flex-1 text-center text-[20px]" />
         <IconButton icon="plus" label="More" className="h-14 bg-brand-soft text-brand-text" onClick={() => set(value.qty < step ? step : value.qty + step)} />
         <Select aria-label="Unit" value={value.unit} onChange={(e) => onChange(convert(food, value, e.target.value as AmountUnit))} className="min-w-0 flex-[1.6]">
           {units.map((u) => (
@@ -119,7 +121,7 @@ export function AmountPicker({ food, value, onChange }: { food: FoodData; value:
       {value.unit === 'serving' && (
         <div className="flex gap-2" role="group" aria-label="Quick amounts">
           {[0.25, 0.5, 1, 1.5, 2].map((q) => (
-            <button key={q} type="button" aria-pressed={value.qty === q} onClick={() => set(q)} className={cx('num min-h-11 flex-1 rounded-xl border-[2.5px] text-[16px]', value.qty === q ? 'border-brand bg-brand-soft text-brand-text' : 'border-line bg-card')}>
+            <button key={q} type="button" aria-pressed={value.qty === q} onClick={() => set(q)} className={cx('num min-h-11 flex-1 rounded-xl border-[1.5px] text-[16px]', value.qty === q ? 'border-brand bg-brand-soft text-brand-text' : 'border-line bg-card')}>
               {{ 0.25: '¼', 0.5: '½', 1: '1', 1.5: '1½', 2: '2' }[q]}
             </button>
           ))}
@@ -157,7 +159,7 @@ export function DatePicker({ value, today, onChange }: { value: string; today: s
 /** The label people know from the package. */
 export function NutritionLabel({ food, amount, nutrients, caption }: { food?: FoodData; amount?: Amount; nutrients: Nutrients; caption?: ReactNode }) {
   return (
-    <div className="rounded-2xl border-[3px] border-ink bg-card p-3" data-label>
+    <div className="rounded-2xl border-2 border-ink bg-card p-3" data-label>
       <h2 className="text-[30px]">Nutrition</h2>
       <p className="border-b-[8px] border-ink pb-1 font-bold">
         {caption ?? (
@@ -188,13 +190,13 @@ export function NutritionLabel({ food, amount, nutrients, caption }: { food?: Fo
             const bold = n.indent === 0 && !['vitaminD', 'calcium', 'iron', 'potassium'].includes(n.key)
             return (
               <tr key={n.key} className={cal ? 'border-b-[5px] border-ink' : n.key === 'vitaminD' ? 'border-t-[6px] border-ink' : n.key === 'fat' ? '' : 'border-line border-t-[1.5px]'}>
-                <th scope="row" className={cx('py-1.5 text-left', bold ? 'font-extrabold' : 'font-semibold', cal && 'num text-[24px]')} style={{ paddingLeft: n.indent * 16 }}>
+                <th scope="row" className={cx('py-1.5 text-left', bold ? 'font-bold' : 'font-semibold', cal && 'num text-[21px]')} style={{ paddingLeft: n.indent * 16 }}>
                   {n.label}
                 </th>
-                <td className={cx('text-right', v === null ? 'text-dim font-semibold italic' : 'font-bold', cal && v !== null && 'num text-[28px]')}>
+                <td className={cx('text-right', v === null ? 'text-dim font-semibold italic' : 'font-bold', cal && v !== null && 'num text-[24px]')}>
                   {v === null ? 'not listed' : cal ? <Roll value={v} /> : <><Roll value={v} digits={n.digits} /> {n.unit}</>}
                 </td>
-                <td className="w-15 text-right font-extrabold">
+                <td className="w-15 text-right font-bold">
                   {n.dv && v !== null ? (
                     <>
                       {Math.round((v / n.dv) * 100)}%<span className="sr-only"> of daily value</span>
@@ -224,7 +226,7 @@ export function MissingFields({ nutrients, amountText, onFill }: { nutrients: Nu
   const names = { calories: 'calories', satFat: 'saturated fat', sugar: 'sugar', protein: 'protein' } as Record<string, string>
   return (
     <div className="rounded-2xl bg-chip-soft p-3 text-chip-text">
-      <p className="font-extrabold">Points need: {keys.map((k) => names[k]).join(', ')}</p>
+      <p className="font-bold">Points need: {keys.map((k) => names[k]).join(', ')}</p>
       <p className="mb-2 text-[14px]">Type it from the package for {amountText}. This only changes what you log.</p>
       <div className="grid grid-cols-2 gap-2">
         {keys.map((k) => (

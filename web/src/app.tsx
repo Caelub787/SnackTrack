@@ -191,11 +191,11 @@ function Shell() {
       <TabBar active={active?.to} />
       <CornerChip me={me} />
       <Sheet open={help} onClose={() => setHelp(false)} title="Keyboard shortcuts">
-        <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-[17px]">
+        <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-[16px]">
           {[['T', 'Today'], ['/', 'Find food'], ['S', 'Scan'], ['Q', 'Quick add'], ['F', 'Family'], ['P', 'Progress'], ['R', 'Recipes'], ['G', 'Goals'], ['← →', 'Change the day'], ['Esc', 'Close a window']].map(([k, v]) => (
             <div key={k} className="contents">
               <dt>
-                <kbd className="border-line num grid min-h-10 min-w-10 place-items-center rounded-xl border-[2.5px] border-b-[5px] bg-card px-2">{k}</kbd>
+                <kbd className="border-line num grid min-h-10 min-w-10 place-items-center rounded-xl border-[1.5px] border-b-[5px] bg-card px-2">{k}</kbd>
               </dt>
               <dd className="font-bold">{v}</dd>
             </div>
@@ -216,8 +216,8 @@ function PhoneTop({ me }: { me: Me }) {
     <div className="safe-t lg:hidden">
       <div className="mx-auto flex max-w-3xl items-center gap-2 px-4 pt-2">
         <Logo size={34} />
-        <span className="num flex-1 text-[21px] text-brand-text">{APP_NAME}</span>
-        {waiting > 0 && <span className="rounded-full bg-chip-soft px-3 py-1 text-[13px] font-extrabold text-chip-text">{waiting} to send</span>}
+        <span className="font-fun flex-1 text-[20px] text-brand-text">{APP_NAME}</span>
+        {waiting > 0 && <span className="rounded-full bg-chip-soft px-3 py-1 text-[13px] font-bold text-chip-text">{waiting} to send</span>}
         <NavLink to="/settings" aria-label="Settings" className="grid size-12 place-items-center rounded-2xl">
           <span className="relative">
             <Avatar name={p.name} color={p.color} size={38} />
@@ -235,13 +235,13 @@ function PhoneTop({ me }: { me: Me }) {
 function TabBar({ active }: { active?: string }) {
   const i = TABS.findIndex((t) => t.to === active)
   return (
-    <nav aria-label="Main" className="border-line fixed inset-x-0 bottom-0 z-30 border-t-[2.5px] bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
+    <nav aria-label="Main" className="border-line fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-[env(safe-area-inset-bottom)] lg:hidden">
       <div className="relative mx-auto grid max-w-3xl grid-cols-5">
         {i >= 0 && <Marker at={i} />}
         {TABS.map((t) => (
-          <NavLink key={t.to} to={t.to} end={t.to === '/'} className={cx('relative flex min-h-[72px] flex-col items-center justify-center gap-0.5 text-[13px] font-extrabold select-none', active === t.to ? 'text-brand-text' : 'text-dim')}>
+          <NavLink key={t.to} to={t.to} end={t.to === '/'} className={cx('relative flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[13px] font-bold select-none', active === t.to ? 'text-brand-text' : 'text-dim')}>
             {t.to === '/scan' ? (
-              <motion.span whileTap={{ scaleX: 1.08, scaleY: 0.86 }} transition={spring.pop} className="-mt-7 grid size-15 place-items-center rounded-[22px] bg-brand text-white shadow-btn">
+              <motion.span whileTap={{ scale: 0.92 }} transition={spring.pop} className="-mt-4 grid size-12 place-items-center rounded-2xl bg-brand text-white shadow-btn">
                 <Icon name="scan" size={32} />
               </motion.span>
             ) : (
@@ -279,13 +279,13 @@ function SideMenu({ me, onHelp }: { me: Me; onHelp: () => void }) {
     <aside className="border-line fixed inset-y-0 left-0 z-30 hidden w-60 flex-col overflow-y-auto border-r-[2.5px] bg-card p-3 lg:flex">
       <NavLink to="/" className="mb-3 flex items-center gap-2 px-2 py-2">
         <Logo />
-        <span className="num text-[25px] text-brand-text">{APP_NAME}</span>
+        <span className="font-fun text-[24px] text-brand-text">{APP_NAME}</span>
       </NavLink>
       <nav aria-label="Main" className="grid gap-1">
         {items.map((t) => {
           const on = t.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(t.to)
           return (
-            <NavLink key={t.to} to={t.to} end={t.to === '/'} className={cx('group relative flex min-h-12 items-center gap-3 rounded-2xl px-3 font-extrabold', on ? 'text-brand-text' : 'text-dim hover:text-ink')}>
+            <NavLink key={t.to} to={t.to} end={t.to === '/'} className={cx('group relative flex min-h-12 items-center gap-3 rounded-2xl px-3 font-bold', on ? 'text-brand-text' : 'text-dim hover:text-ink')}>
               {on && <motion.span layoutId="side" transition={spring.tab} className="bg-brand-soft absolute inset-0 rounded-2xl" />}
               <span className="relative transition-transform group-hover:scale-115 group-hover:-rotate-6">
                 <Icon name={t.icon} size={25} />
@@ -302,7 +302,7 @@ function SideMenu({ me, onHelp }: { me: Me; onHelp: () => void }) {
         </button>
         <NavLink to="/settings" className="hover:bg-soft flex items-center gap-3 rounded-2xl p-2">
           <Avatar name={p.name} color={p.color} size={40} />
-          <span className="min-w-0 truncate font-extrabold">{p.name}</span>
+          <span className="min-w-0 truncate font-bold">{p.name}</span>
         </NavLink>
       </div>
     </aside>

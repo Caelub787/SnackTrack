@@ -6,6 +6,7 @@ import { normalizeBarcode } from '@shared/barcode.ts'
 import { errorText, get, post } from '../api.ts'
 import { type ListKind, logEntries, mealName, remember, useActive, useFoodList, useRecipes, useTarget, useZeroMap } from '../data.ts'
 import { FoodCard, OffCredit, TargetNote } from '../food.tsx'
+import { useFindPhotos } from '../photo.tsx'
 import { Alert, Button, caught, Choice, Empty, H2, Item, LinkButton, Load, Loading, Page, Stagger, toast } from '../ui.tsx'
 import { Icon } from '../icons.tsx'
 import { recipeAsFood } from './recipes.tsx'
@@ -53,10 +54,11 @@ export function FoodSearch({ onPick, onAdd }: { onPick?: (f: Food) => void; onAd
   const [more, setMore] = useState<{ term: string; foods?: Food[]; error?: string; busy?: boolean }>({ term: '' })
   const list = useFoodList(tab === 'recipes' ? 'recent' : tab, person.id, !on && tab !== 'recipes')
   const recipes = useRecipes()
+  useFindPhotos(on ? found.data?.foods : list.data?.foods)
   const cards = (foods: Food[]) => (
     <Stagger className="grid gap-3 sm:grid-cols-2">
       {foods.map((f) => (
-        <Item key={f.ref} className="flex [&>*]:min-w-0 [&>*]:flex-1">
+        <Item key={f.ref} className="flex min-w-0 [&>*]:min-w-0 [&>*]:flex-1">
           <FoodCard food={f} onPick={onPick} onAdd={onAdd} />
         </Item>
       ))}
@@ -76,7 +78,7 @@ export function FoodSearch({ onPick, onAdd }: { onPick?: (f: Food) => void; onAd
     <>
       <div role="search" className="relative mb-4">
         <Icon name="search" className="text-dim pointer-events-none absolute top-4 left-4" />
-        <input ref={input} data-search type="search" aria-label="Food or brand" placeholder="Food or brand" autoComplete="off" enterKeyHint="search" className="field min-h-14 pl-12 text-[18px]" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget.blur(), setTerm(q.trim()))} />
+        <input ref={input} data-search type="search" aria-label="Food or brand" placeholder="Food or brand" autoComplete="off" enterKeyHint="search" className="field min-h-12 pl-12 text-[18px]" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget.blur(), setTerm(q.trim()))} />
       </div>
       {on ? (
         code?.ok && !onPick ? (

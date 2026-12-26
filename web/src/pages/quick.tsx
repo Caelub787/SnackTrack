@@ -45,19 +45,19 @@ export function QuickAdd() {
           <div className="grid grid-cols-2 gap-3">
             {s.points && (
               <Field label="Points">
-                <NumberInput inputMode="numeric" value={pts} onChange={(v) => setPts(v === null ? null : Math.round(v))} className="num text-center text-[24px]" />
+                <NumberInput inputMode="numeric" value={pts} onChange={(v) => setPts(v === null ? null : Math.round(v))} className="num text-center text-[21px]" />
               </Field>
             )}
             {s.calories && (
               <Field label="Calories">
-                <NumberInput inputMode="numeric" value={cal} onChange={setCal} className="num text-center text-[24px]" />
+                <NumberInput inputMode="numeric" value={cal} onChange={setCal} className="num text-center text-[21px]" />
               </Field>
             )}
           </div>
           {s.points && s.calories && <p className="text-dim text-[15px] font-semibold">Fill in one or both. With only calories, the points stay unknown until you add them.</p>}
           <MealPicker value={meal} onChange={setMeal} />
           <DatePicker value={date} today={t.today} onChange={setDate} />
-          <Button type="submit" wide icon="plus" disabled={!ok} className="min-h-16 text-[20px]">
+          <Button type="submit" wide icon="plus" disabled={!ok} className="min-h-13 text-[18px]">
             Add to {mealName(meal)}
           </Button>
         </form>

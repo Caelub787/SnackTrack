@@ -95,7 +95,7 @@ function Form({ title, start, food, barcode }: { title: string; start: FoodData;
           </Field>
         </Card>
 
-        <div className="rounded-2xl border-[3px] border-ink bg-card p-4">
+        <div className="rounded-2xl border-2 border-ink bg-card p-4">
           <h2 className="mb-3 text-[30px]">Nutrition Facts</h2>
           <div className="grid gap-3">
             <div>
@@ -123,7 +123,7 @@ function Form({ title, start, food, barcode }: { title: string; start: FoodData;
           <div className="mt-1">
             {NUTRIENTS.map((n) => (
               <label key={n.key} className={cx('flex items-center gap-3 border-line py-1.5', n.key === 'vitaminD' ? 'border-t-[6px] border-ink' : 'border-t-[1.5px]', n.key === 'calories' && 'border-t-0')} style={{ paddingLeft: n.indent * 14 }}>
-                <span className={cx('min-w-0 flex-1', n.key === 'calories' ? 'num text-[24px]' : n.indent ? 'font-semibold' : 'font-extrabold')}>{n.key === 'addedSugar' ? 'Includes Added Sugars' : n.label}</span>
+                <span className={cx('min-w-0 flex-1', n.key === 'calories' ? 'num text-[21px]' : n.indent ? 'font-semibold' : 'font-bold')}>{n.key === 'addedSugar' ? 'Includes Added Sugars' : n.label}</span>
                 <NumberInput value={f.nutrients[n.key]} onChange={(v) => setF((o) => ({ ...o, nutrients: { ...o.nutrients, [n.key]: v } }))} className="num w-26 min-w-0 text-right text-[18px]" placeholder="" aria-label={`${n.label}${n.unit === 'kcal' ? '' : ` in ${{ g: 'grams', mg: 'milligrams', mcg: 'micrograms' }[n.unit]}`}`} />
                 <span className="w-9 font-bold">{n.unit === 'kcal' ? 'cal' : n.unit}</span>
               </label>

@@ -110,7 +110,7 @@ export function Admin() {
                     <ul className="mt-2">
                       {list.map((e) => (
                         <li key={`${e.productId}${e.version}`} className="border-line border-t-2 first:border-0">
-                          <button type="button" className="min-h-14 w-full py-2 text-left" onClick={() => setOpen(e)}>
+                          <button type="button" className="min-h-12 w-full py-2 text-left" onClick={() => setOpen(e)}>
                             <b className="break-words">{e.name}</b>
                             <span className="text-dim block text-[14px] font-semibold">
                               {[{ create: 'Added', edit: 'Changed', undo: 'Put back' }[e.action], `by ${e.by ?? 'someone who left'}`, when(e.at), e.locked && 'locked', e.hidden && 'hidden'].filter(Boolean).join(', ')}

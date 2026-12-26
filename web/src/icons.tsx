@@ -34,12 +34,13 @@ const P = {
   out: 'M10 4.500H5v15h5M14.500 8l4 4-4 4M18.500 12H9.500',
   lock: 'M6 11h12v9H6v-9ZM8.500 11V8a3.500 3.500 0 0 1 7 0v3',
   user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4.500 20c.500-3.700 3.300-6 7.500-6s7 2.300 7.500 6',
+  food: 'M12 8.500c-1.500-1.500-4.500-1.500-6 .500-1.700 2.300-.800 6.500 1 9 1.200 1.700 2.600 1.700 3.500 1.200.900-.500 2.100-.500 3 0 .900.500 2.300.500 3.500-1.200 1.800-2.500 2.700-6.700 1-9-1.500-2-4.500-2-6-.500ZM12 8.500c0-2 1-3.500 3-4.500',
   scale: 'M4.500 5h15v14.500h-15V5ZM8 10.500a5 5 0 0 1 8 0M12 10.500l1.500-2',
 } as const
 export type IconName = keyof typeof P
 export function Icon({ name, size = 22, className, fill }: { name: IconName; size?: number; className?: string; fill?: boolean }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill={fill ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className} style={{ flexShrink: 0 }}>
+    <svg width={size} height={size} viewBox="0 0 24 24" fill={fill ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className} style={{ flexShrink: 0 }}>
       <path d={P[name]} />
     </svg>
   )

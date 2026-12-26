@@ -18,7 +18,7 @@ function Shell({ scene, sign, title, sub, children }: { scene: SceneName; sign?:
         <div className="hidden lg:block">
           <Chip scene={scene} size={340} signText={sign} />
         </div>
-        <p className="num mt-1 text-[40px] text-brand-text lg:text-[60px]">{APP_NAME}</p>
+        <p className="font-fun mt-1 text-[36px] text-brand-text lg:text-[52px]">{APP_NAME}</p>
         <p className="text-dim mb-4 font-bold">Food and points for the whole family</p>
       </div>
       <Card className="lg:flex-1 lg:p-7">

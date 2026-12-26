@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { boolean, check, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
+import { boolean, check, customType, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
 import type { Amount, FoodData, Nutrients } from '../../shared/nutrition.ts'
 import type { NutrientGoal } from '../../shared/goals.ts'
 import type { PersonSettings, RecipeItem } from '../../shared/types.ts'
@@ -7,6 +7,7 @@ import type { PersonSettings, RecipeItem } from '../../shared/types.ts'
 const id = () => uuid('id').primaryKey().defaultRandom()
 const at = (name: string) => timestamp(name, { withTimezone: true })
 const now = (name: string) => at(name).notNull().defaultNow()
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' })
 
 /* ---------- accounts ---------- */
 
@@ -158,6 +159,21 @@ export const offFoods = pgTable(
   },
   (t) => [index('off_search').using('gin', sql`to_tsvector('english', (${t.data} ->> 'name') || ' ' || coalesce(${t.data} ->> 'brand', ''))`)],
 )
+
+/** Where the front picture of a product is on Open Food Facts. A row with no url means they have none. */
+export const offPhotos = pgTable('off_photos', {
+  gtin: varchar('gtin', { length: 14 }).primaryKey(),
+  url: text('url'),
+  checkedAt: now('checked_at'),
+})
+
+/** Small pictures that people here took. The key is `gtin:<14 digits>` for a product with a barcode, or else the food ref. */
+export const userPhotos = pgTable('user_photos', {
+  key: text('key').primaryKey(),
+  image: bytea('image').notNull(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: now('created_at'),
+})
 
 /** Products and corrections that everyone in the app shares. */
 export const products = pgTable(

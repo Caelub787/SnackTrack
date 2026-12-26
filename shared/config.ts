@@ -24,6 +24,11 @@ export const LIMITS = {
   verifyHours: 48,
   maxFamilies: 10,
   maxManagedProfiles: 12,
+  /** One picture after the phone has made it small. */
+  photoMaxBytes: 64_000,
+  /** All pictures from people together. New ones stop at this size. */
+  photosMaxMb: 80,
+  photosPerHour: 20,
 } as const
 
 export const MEALS = ['breakfast', 'lunch', 'dinner', 'snacks'] as const

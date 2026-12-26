@@ -20,7 +20,7 @@
     "db:seed": "tsx --env-file-if-exists=.env scripts/seed.ts",
     "import:usda": "tsx --env-file-if-exists=.env scripts/import-usda.ts",
     "admin:verify": "tsx --env-file-if-exists=.env scripts/admin-verify.ts",
-    "icons": "node scripts/make-icons.mjs"
+    "icons": "tsx scripts/make-icons.tsx"
   },
   "dependencies": {
     "@fastify/compress": "^9.4.3",

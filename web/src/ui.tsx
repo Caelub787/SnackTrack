@@ -15,16 +15,16 @@ export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Bool
 /* ---------- buttons ---------- */
 type Look = 'main' | 'soft' | 'plain' | 'danger' | 'teal'
 const LOOK: Record<Look, string> = {
-  main: 'bg-brand text-white shadow-btn active:shadow-none active:translate-y-[3px]',
-  teal: 'bg-teal text-[#10231f] shadow-[0_4px_0_#0f9f91] active:shadow-none active:translate-y-[3px]',
+  main: 'bg-brand text-white shadow-btn',
+  teal: 'bg-teal text-[#10231f] shadow-btn',
   soft: 'bg-brand-soft text-brand-text',
-  plain: 'bg-card text-ink border-[2.5px] border-line',
+  plain: 'bg-card text-ink border-[1.5px] border-line',
   danger: 'bg-coral-soft text-coral-text',
 }
 const btn = (look: Look, small?: boolean, wide?: boolean) =>
   cx(
-    'inline-flex items-center justify-center gap-2 rounded-2xl font-extrabold leading-tight select-none disabled:opacity-55 hover:brightness-105 transition-[filter,box-shadow,translate] duration-100',
-    small ? 'min-h-11 px-4 text-[15px]' : 'min-h-14 px-5 text-[17px]',
+    'inline-flex items-center justify-center gap-2 rounded-xl font-bold leading-tight select-none disabled:opacity-55 hover:brightness-105 transition-[filter] duration-100',
+    small ? 'min-h-11 px-3.5 text-[15px]' : 'min-h-12 px-5 text-[16px]',
     wide && 'w-full',
     LOOK[look],
   )
@@ -37,7 +37,7 @@ interface BtnProps {
 }
 export function Button({ look = 'main', small, wide, icon, busy, children, className, disabled, ...p }: BtnProps & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <motion.button type="button" {...(p as HTMLMotionProps<'button'>)} disabled={disabled || busy} aria-busy={busy || undefined} whileTap={{ scaleX: 1.03, scaleY: 0.92 }} transition={spring.pop} className={cx(btn(look, small, wide), className)}>
+    <motion.button type="button" {...(p as HTMLMotionProps<'button'>)} disabled={disabled || busy} aria-busy={busy || undefined} whileTap={{ scale: 0.97 }} transition={spring.pop} className={cx(btn(look, small, wide), className)}>
       {icon && <Icon name={icon} />}
       {busy ? 'One moment...' : children}
     </motion.button>
@@ -45,7 +45,7 @@ export function Button({ look = 'main', small, wide, icon, busy, children, class
 }
 export function LinkButton({ look = 'main', small, wide, icon, children, className, ...p }: BtnProps & LinkProps) {
   return (
-    <Link {...p} className={cx(btn(look, small, wide), 'active:scale-x-[1.03] active:scale-y-[.94] transition-transform', className)}>
+    <Link {...p} className={cx(btn(look, small, wide), 'active:scale-[.97] transition-transform', className)}>
       {icon && <Icon name={icon} />}
       {children}
     </Link>
@@ -53,8 +53,8 @@ export function LinkButton({ look = 'main', small, wide, icon, children, classNa
 }
 export function IconButton({ icon, label, className, ...p }: { icon: IconName; label: string } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <motion.button type="button" aria-label={label} title={label} {...(p as HTMLMotionProps<'button'>)} whileTap={{ scale: 0.84 }} transition={spring.pop} className={cx('grid size-12 shrink-0 place-items-center rounded-2xl text-ink hover:bg-soft disabled:opacity-40', className)}>
-      <Icon name={icon} size={26} />
+    <motion.button type="button" aria-label={label} title={label} {...(p as HTMLMotionProps<'button'>)} whileTap={{ scale: 0.9 }} transition={spring.pop} className={cx('grid size-11 shrink-0 place-items-center rounded-xl text-ink hover:bg-soft disabled:opacity-40', className)}>
+      <Icon name={icon} size={23} />
     </motion.button>
   )
 }
@@ -80,7 +80,7 @@ function useTilt() {
     },
   }
 }
-const CARD = 'rounded-[26px] bg-card p-4 shadow-card'
+const CARD = 'rounded-[18px] bg-card p-4 shadow-card'
 export function Card({ children, className, tilt, ...p }: { tilt?: boolean } & HTMLMotionProps<'section'>) {
   const t = useTilt()
   return (
@@ -106,7 +106,7 @@ export function Page({ title, sub, actions, children, wide, back }: { title: Rea
         {back && <IconButton icon="back" label="Go back" onClick={back} className="-ml-3" />}
         <div className="min-w-0 flex-1">
           {title && (
-            <h1 className="text-[28px] break-words lg:text-[36px]" tabIndex={-1} data-page-title>
+            <h1 className="text-[24px] break-words lg:text-[30px]" tabIndex={-1} data-page-title>
               {title}
             </h1>
           )}
@@ -118,11 +118,11 @@ export function Page({ title, sub, actions, children, wide, back }: { title: Rea
     </div>
   )
 }
-export const H2 = ({ children, className }: { children: ReactNode; className?: string }) => <h2 className={cx('text-[21px]', className)}>{children}</h2>
+export const H2 = ({ children, className }: { children: ReactNode; className?: string }) => <h2 className={cx('text-[18px]', className)}>{children}</h2>
 export const PERSON_COLORS = ['#7ff0dc', '#ffd36b', '#ffa9b6', '#c6acff', '#9fd4ff', '#ffb98a']
 export function Avatar({ name, color, size = 44 }: { name: string; color: number; size?: number }) {
   return (
-    <span aria-hidden="true" className="num grid shrink-0 place-items-center rounded-[36%] border-[2.5px] border-[#2b1b3d] text-[#2b1b3d]" style={{ width: size, height: size, fontSize: size * 0.48, background: PERSON_COLORS[color % 6] }}>
+    <span aria-hidden="true" className="num grid shrink-0 place-items-center rounded-[36%] border-[1.5px] border-[#2b1b3d] text-[#2b1b3d]" style={{ width: size, height: size, fontSize: size * 0.48, background: PERSON_COLORS[color % 6] }}>
       {[...name][0]?.toUpperCase() ?? '?'}
     </span>
   )
@@ -176,7 +176,7 @@ export function NumberInput({ value, onChange, className, ...p }: { value: numbe
 export function Toggle({ on, onChange, label, hint, disabled }: { on: boolean; onChange: (v: boolean) => void; label: ReactNode; hint?: ReactNode; disabled?: boolean }) {
   const id = useId()
   return (
-    <div className="flex min-h-14 items-center gap-3 py-1">
+    <div className="flex min-h-12 items-center gap-3 py-1">
       <div className="min-w-0 flex-1">
         <span id={id} className="font-bold">
           {label}
@@ -184,7 +184,7 @@ export function Toggle({ on, onChange, label, hint, disabled }: { on: boolean; o
         {hint && <p className="text-[14px] text-dim">{hint}</p>}
       </div>
       <button type="button" role="switch" aria-checked={on} aria-labelledby={id} disabled={disabled} onClick={() => (buzz(), onChange(!on))} className={cx('grid h-12 w-16 shrink-0 place-items-center disabled:opacity-50')}>
-        <span className={cx('flex h-9 w-16 items-center rounded-full border-[2.5px] px-[3px] transition-colors', on ? 'justify-end border-brand bg-brand' : 'justify-start border-dim bg-soft')}>
+        <span className={cx('flex h-9 w-16 items-center rounded-full border-[1.5px] px-[3px] transition-colors', on ? 'justify-end border-brand bg-brand' : 'justify-start border-dim bg-soft')}>
           <motion.span layout transition={spring.tab} className={cx('size-6 rounded-full', on ? 'bg-white' : 'bg-dim')} />
         </span>
       </button>
@@ -196,7 +196,7 @@ export function Choice<T extends string>({ value, options, onChange, label, wrap
   return (
     <div role="radiogroup" aria-label={label} className={cx('flex gap-1 rounded-[20px] bg-soft p-1', wrap && 'flex-wrap')}>
       {options.map((o) => (
-        <button key={o.key} type="button" role="radio" aria-checked={o.key === value} onClick={() => (buzz(), onChange(o.key))} className="relative min-h-11 min-w-0 flex-1 rounded-2xl px-2 text-[15px] font-extrabold whitespace-nowrap">
+        <button key={o.key} type="button" role="radio" aria-checked={o.key === value} onClick={() => (buzz(), onChange(o.key))} className="relative min-h-11 min-w-0 flex-1 rounded-2xl px-2 text-[15px] font-bold whitespace-nowrap">
           {o.key === value && <motion.span layoutId={id} transition={spring.tab} className="absolute inset-0 rounded-2xl bg-card shadow-card dark:bg-brand-soft" />}
           <span className={cx('relative', o.key === value ? 'text-brand-text' : 'text-dim')}>{o.label}</span>
         </button>
@@ -206,7 +206,7 @@ export function Choice<T extends string>({ value, options, onChange, label, wrap
 }
 export function CheckPill({ on, onChange, children }: { on: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
   return (
-    <motion.button type="button" aria-pressed={on} onClick={() => (buzz(), onChange(!on))} whileTap={{ scale: 0.92 }} transition={spring.pop} className={cx('inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] px-4 text-[15px] font-bold', on ? 'border-brand bg-brand-soft text-brand-text' : 'border-line bg-card')}>
+    <motion.button type="button" aria-pressed={on} onClick={() => (buzz(), onChange(!on))} whileTap={{ scale: 0.92 }} transition={spring.pop} className={cx('inline-flex min-h-11 items-center gap-1.5 rounded-full border-[1.5px] px-4 text-[15px] font-bold', on ? 'border-brand bg-brand-soft text-brand-text' : 'border-line bg-card')}>
       <Icon name={on ? 'check' : 'plus'} size={18} />
       {children}
     </motion.button>
@@ -321,12 +321,12 @@ function SheetBody({ onClose, title, children }: { onClose: () => void; title: s
             animate(y, window.innerHeight, { duration: 0.14, onComplete: onClose })
           }
         }}
-        className="absolute inset-x-0 bottom-0 mx-auto flex max-h-[92dvh] max-w-xl flex-col rounded-t-[32px] bg-bg shadow-2xl lg:bottom-auto lg:top-[8vh] lg:max-h-[84vh] lg:rounded-[32px]"
+        className="absolute inset-x-0 bottom-0 mx-auto flex max-h-[92dvh] max-w-xl flex-col rounded-t-[32px] bg-bg shadow-2xl lg:bottom-auto lg:top-[8vh] lg:max-h-[84vh] lg:rounded-3xl"
       >
         <div className="flex shrink-0 cursor-grab touch-none flex-col px-5 pt-2" onPointerDown={(e) => !(e.target as Element).closest('button') && drag.start(e)}>
           <span className="mx-auto h-1.5 w-12 rounded-full bg-dim/40 lg:hidden" aria-hidden="true" />
           <div className="flex items-center gap-2 pt-1">
-            <h2 id={id} className="min-w-0 flex-1 text-[24px] break-words">
+            <h2 id={id} className="min-w-0 flex-1 text-[21px] break-words">
               {title}
             </h2>
             <IconButton icon="close" label="Close" onClick={onClose} className="-mr-2" />
@@ -399,12 +399,12 @@ export function Toasts() {
     <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(98px+env(safe-area-inset-bottom))] z-50 mx-auto flex max-w-md flex-col gap-2 px-4 lg:bottom-6">
       <AnimatePresence initial={false}>
         {all.map((t) => (
-          <motion.div key={t.id} layout initial={{ y: 40, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={spring.soft} className={cx('flex min-h-14 items-center gap-3 rounded-2xl bg-[#2b1b3d] px-4 py-2 font-bold text-white shadow-xl dark:bg-[#fbf4ff] dark:text-[#2b1b3d]', t.action && 'pointer-events-auto')}>
+          <motion.div key={t.id} layout initial={{ y: 40, opacity: 0, scale: 0.9 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={spring.soft} className={cx('flex min-h-12 items-center gap-3 rounded-2xl bg-[#2b1b3d] px-4 py-2 font-bold text-white shadow-xl dark:bg-[#fbf4ff] dark:text-[#2b1b3d]', t.action && 'pointer-events-auto')}>
             <span className="min-w-0 flex-1">{t.text}</span>
             {t.action && (
               <button
                 type="button"
-                className="min-h-11 rounded-xl px-3 font-extrabold text-[#ffd36b] underline underline-offset-4 dark:text-[#08685c]"
+                className="min-h-11 rounded-xl px-3 font-bold text-[#ffd36b] underline underline-offset-4 dark:text-[#08685c]"
                 onClick={() => {
                   t.action!.run()
                   setAll((a) => a.filter((x) => x.id !== t.id))
@@ -451,7 +451,7 @@ export function Loading({ small, text }: { small?: boolean; text?: string }) {
       {ms >= time.loadingDelay && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="grid place-items-center gap-2">
           <Chip scene={scene} size={small ? 120 : 210} />
-          <p aria-hidden="true" className="num text-[19px]">
+          <p aria-hidden="true" className="num text-[17px]">
             {text ?? JOKES[(start.current + Math.floor(ms / time.messageMs)) % JOKES.length]}
           </p>
           {ms > 4500 && <p className="text-dim max-w-72 font-semibold">The server is waking up, this can take a minute.</p>}
@@ -464,7 +464,7 @@ export function Empty({ scene = 'rummage', sign, title, children, size = 170 }: 
   return (
     <div className="grid place-items-center gap-2 px-4 py-6 text-center">
       <Chip scene={scene} signText={sign} size={size} />
-      <h2 className="text-[22px]">{title}</h2>
+      <h2 className="text-[20px]">{title}</h2>
       <div className="text-dim max-w-sm font-semibold">{children}</div>
     </div>
   )
@@ -474,7 +474,7 @@ export function ErrorState({ error, retry, small }: { error: unknown; retry?: ()
   return (
     <div role="alert" className="grid place-items-center gap-3 px-4 py-6 text-center">
       <Chip scene={offline ? 'cord' : 'tangled'} size={small ? 120 : 190} />
-      <h2 className="text-[22px]">{offline ? 'We lost the connection' : 'That got tangled'}</h2>
+      <h2 className="text-[20px]">{offline ? 'We lost the connection' : 'That got tangled'}</h2>
       <p className="text-dim max-w-sm font-semibold">{errorText(error)}</p>
       {retry && (
         <Button look="soft" icon="refresh" onClick={retry}>
@@ -541,11 +541,11 @@ export function Moments() {
               ))}
             <motion.div initial={{ y: 170 }} animate={{ y: 0 }} transition={spring.soft} className="absolute inset-x-0 bottom-[calc(150px+env(safe-area-inset-bottom))] grid place-items-center lg:bottom-24">
               <Chip scene={m.kind === 'party' ? 'dance' : 'catch'} size={m.kind === 'party' ? 200 : 150} tappable={false} />
-              {m.kind === 'party' && <p className="num -mt-1 rounded-2xl border-[3px] border-[#2b1b3d] bg-[#ffc23d] px-4 py-2 text-center text-[20px] text-[#2b1b3d]">{m.text}</p>}
+              {m.kind === 'party' && <p className="num -mt-1 rounded-2xl border-2 border-[#2b1b3d] bg-[#ffc23d] px-4 py-2 text-center text-[18px] text-[#2b1b3d]">{m.text}</p>}
             </motion.div>
             {m.kind === 'catch' && fun === 'full' && (
               <motion.div initial={{ y: '34vh', scale: 1, opacity: 1 }} animate={{ y: ['34vh', '26vh', '62vh'], scale: [1, 1.08, 0.2], opacity: [1, 1, 0] }} transition={{ duration: 0.5, times: [0, 0.35, 1], ease: 'easeIn' }} className="absolute inset-x-0 top-0 grid place-items-center">
-                <span className="max-w-64 truncate rounded-2xl bg-card px-4 py-3 font-extrabold shadow-card">{m.text}</span>
+                <span className="max-w-64 truncate rounded-2xl bg-card px-4 py-3 font-bold shadow-card">{m.text}</span>
               </motion.div>
             )}
           </motion.div>

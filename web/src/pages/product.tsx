@@ -11,6 +11,7 @@ import { logEntries, mealName, pointsOf, qc, recall, target, useActive, useFood,
 import { AmountPicker, Barcode, DatePicker, Macros, MealPicker, MissingFields, NutritionLabel, OffCredit, PointsTag, SOURCE, TargetNote } from '../food.tsx'
 import { Icon } from '../icons.tsx'
 import { spring } from '../motion.ts'
+import { PhotoBox } from '../photo.tsx'
 import { buzz } from '../sound.ts'
 import { Alert, Avatar, Button, Card, caught, Confirm, cx, Empty, ErrorState, Field, H2, IconButton, LinkButton, Loading, NumberInput, Page, Roll, Sheet, toast, Toggle } from '../ui.tsx'
 
@@ -112,22 +113,23 @@ function ProductView({ food, view, pageRef }: { food: Food; view?: FoodView; pag
       <TargetNote />
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <div className="grid gap-4">
-          <motion.section layoutId={`food-${pageRef}`} transition={spring.page} className="rounded-[26px] bg-card p-4 shadow-card">
+          <motion.section layoutId={`food-${pageRef}`} transition={spring.page} className="rounded-[18px] bg-card p-4 shadow-card">
             <div className="flex items-start gap-3">
+              <PhotoBox food={food} />
               <div className="min-w-0 flex-1">
                 <h1 className="text-[27px] break-words" tabIndex={-1} data-page-title>{food.name}</h1>
-                {food.brand && <p className="text-dim text-[17px] font-bold break-words">{food.brand}</p>}
+                {food.brand && <p className="text-dim text-[16px] font-bold break-words">{food.brand}</p>}
               </div>
               {s.points && <PointsTag points={points} big />}
             </div>
             {s.calories && (
-              <p className="num mt-2 text-[24px]">
+              <p className="num mt-2 text-[21px]">
                 {n && n.calories !== null ? (
                   <>
                     <Roll value={n.calories} /> calories
                   </>
                 ) : (
-                  <span className="text-dim font-sans text-[17px] font-semibold">Calories not listed</span>
+                  <span className="text-dim font-sans text-[16px] font-semibold">Calories not listed</span>
                 )}
               </p>
             )}
@@ -170,7 +172,7 @@ function ProductView({ food, view, pageRef }: { food: Food; view?: FoodView; pag
             )}
             {/* The big button stays in reach on a phone. */}
             <div className="mt-3 grid gap-2">
-              <Button wide icon="plus" disabled={!n || (hand && typed === null)} onClick={log} className="min-h-16 text-[20px]" data-log>
+              <Button wide icon="plus" disabled={!n || (hand && typed === null)} onClick={log} className="min-h-13 text-[18px]" data-log>
                 Add to {mealName(meal)}
               </Button>
               <Button wide look="plain" small onClick={() => setMore(!more)} aria-expanded={more}>
@@ -253,13 +255,15 @@ function ProductView({ food, view, pageRef }: { food: Food; view?: FoodView; pag
 export function Warnings({ view, name }: { view: FoodView; name: string }) {
   const w = view.warnings
   const strong = w.warnings.length > 0
+  // Nothing to say when this person has no allergy list and the food has a full label.
+  if (!strong && !w.message && !view.family.length) return null
   return (
-    <section aria-label="Allergy and diet check" data-warnings={w.status} className={cx('rounded-[26px] border-[3px] p-4', strong ? 'border-coral bg-coral-soft text-coral-text' : 'border-line bg-card')}>
+    <section aria-label="Allergy and diet check" data-warnings={w.status} className={cx('rounded-[18px] border-2 p-4', strong ? 'border-coral bg-coral-soft text-coral-text' : 'border-line bg-card')}>
       <div className="flex items-start gap-3">
         {strong && <Icon name="warn" size={34} />}
         <div className="min-w-0 flex-1">
           {strong && (
-            <ul className="grid gap-0.5 text-[20px] leading-snug font-extrabold">
+            <ul className="grid gap-0.5 text-[18px] leading-snug font-bold">
               {w.warnings.map((x) => (
                 <li key={x.key + x.text}>{x.text}</li>
               ))}
@@ -272,7 +276,7 @@ export function Warnings({ view, name }: { view: FoodView; name: string }) {
       </div>
       {view.family.length > 0 && (
         <div className="mt-3 border-t-2 border-current/25 pt-3 text-ink">
-          <p className="mb-2 font-extrabold">May be a problem for</p>
+          <p className="mb-2 font-bold">May be a problem for</p>
           <ul className="grid gap-2">
             {view.family.map((p) => (
               <li key={p.personId} className="flex items-center gap-2">

@@ -121,7 +121,7 @@ export function Scan() {
             <Card className="grid min-h-80 place-items-center text-center">
               <div className="grid place-items-center gap-1">
                 <Chip scene="cheer" size={190} />
-                <p className="num text-[24px]">Got it!</p>
+                <p className="num text-[21px]">Got it!</p>
                 <p className="text-dim font-semibold tabular-nums">{state.code}</p>
               </div>
               <Loading small text="Looking it up..." />
@@ -133,7 +133,7 @@ export function Scan() {
                 <p className="tabular-nums">{displayBarcode(state.gtin)}</p>
                 <p>Add it once, and it works for everyone after that.</p>
                 <div className="mt-4 grid gap-2">
-                  <LinkButton to={`/add?barcode=${displayBarcode(state.gtin)}`} icon="plus" className="min-h-16 text-[20px]">
+                  <LinkButton to={`/add?barcode=${displayBarcode(state.gtin)}`} icon="plus" className="min-h-13 text-[18px]">
                     Add this product
                   </LinkButton>
                   <Button look="soft" icon="scan" onClick={again}>
@@ -171,14 +171,14 @@ export function Scan() {
           >
             <Field label="Type the numbers under the barcode">
               <div className="flex gap-2">
-                <Input inputMode="numeric" autoComplete="off" value={typing} maxLength={20} onChange={(e) => setTyping(e.target.value.replace(/[^\d ]/g, ''))} className="min-w-0 flex-1 text-[19px] tabular-nums" />
+                <Input inputMode="numeric" autoComplete="off" value={typing} maxLength={20} onChange={(e) => setTyping(e.target.value.replace(/[^\d ]/g, ''))} className="min-w-0 flex-1 text-[17px] tabular-nums" />
                 <Button type="submit" disabled={typing.replace(/\s/g, '').length < 6} small>
                   Find
                 </Button>
               </div>
             </Field>
           </form>
-          <label className="bg-brand-soft text-brand-text has-focus-visible:outline-brand-text flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 font-extrabold has-focus-visible:outline-3">
+          <label className="bg-brand-soft text-brand-text has-focus-visible:outline-brand-text flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-2xl px-5 font-bold has-focus-visible:outline-3">
             <Icon name="photo" />
             {reading ? 'Reading the photo...' : 'Use a photo of the barcode'}
             <input type="file" accept="image/*" className="sr-only" disabled={reading} onChange={(e) => (void onPhoto(e.target.files?.[0]), (e.target.value = ''))} />
@@ -296,7 +296,7 @@ function Camera({ onFound }: { onFound: (code: string, format: string) => void }
       <div className="relative z-10 mx-auto overflow-hidden" style={{ width: PEEK + 40, height: edge, marginBottom: -((14 / VIEW.h) * h) - 3 }}>
         <Chip scene="peek" size={PEEK} className="mx-auto" />
       </div>
-      <motion.div initial={{ scale: 0.96 }} animate={{ scale: 1 }} transition={spring.soft} className="relative aspect-[4/5] max-h-[56dvh] w-full overflow-hidden rounded-[28px] border-[5px] border-brand bg-[#1a0f28] sm:aspect-video">
+      <motion.div initial={{ scale: 0.96 }} animate={{ scale: 1 }} transition={spring.soft} className="relative aspect-[4/5] max-h-[56dvh] w-full overflow-hidden rounded-[20px] border-[3px] border-brand bg-[#1a0f28] sm:aspect-video">
         <video ref={video} muted playsInline aria-label="Camera view" className="size-full object-cover" />
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 grid place-items-center">
           <div className="h-[36%] w-[80%] rounded-3xl border-4 border-white/90 shadow-[0_0_0_999px_rgb(26_15_40/0.42)]" />

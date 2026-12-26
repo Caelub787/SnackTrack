@@ -142,7 +142,7 @@ function Form({ d }: { d: Data }) {
             )}
             {tip?.ok ? (
               <div className="rounded-2xl bg-teal-soft p-4 text-teal-text" data-suggestion>
-                <p className="num text-[22px]">About {tip.target} calories a day</p>
+                <p className="num text-[20px]">About {tip.target} calories a day</p>
                 <p className="font-semibold">
                   Staying the same takes about {tip.maintain}.{tip.floorUsed && ` We never suggest less than ${tip.target}.`} This is an estimate.
                 </p>
@@ -155,10 +155,10 @@ function Form({ d }: { d: Data }) {
             )}
             <div className="grid grid-cols-2 gap-3">
               <Field label="Daily calories">
-                <NumberInput inputMode="numeric" value={g.dailyCalories} onChange={(v) => set({ dailyCalories: v === null ? null : Math.round(v) })} className="num text-[20px]" />
+                <NumberInput inputMode="numeric" value={g.dailyCalories} onChange={(v) => set({ dailyCalories: v === null ? null : Math.round(v) })} className="num text-[18px]" />
               </Field>
               <Field label="Daily points">
-                <NumberInput inputMode="numeric" value={g.dailyPoints} onChange={(v) => set({ dailyPoints: v === null ? null : Math.round(v) })} className="num text-[20px]" />
+                <NumberInput inputMode="numeric" value={g.dailyPoints} onChange={(v) => set({ dailyPoints: v === null ? null : Math.round(v) })} className="num text-[18px]" />
               </Field>
             </div>
             {g.dailyCalories && suggestPointsBudget(g.dailyCalories) !== g.dailyPoints && (
@@ -231,7 +231,7 @@ function Form({ d }: { d: Data }) {
           <AddGoal used={g.nutrientGoals} onAdd={(n) => set({ nutrientGoals: [...g.nutrientGoals, n] })} />
         </Card>
         {error && <Alert>{error}</Alert>}
-        <Button type="submit" wide busy={busy} className="min-h-16 text-[20px]">
+        <Button type="submit" wide busy={busy} className="min-h-13 text-[18px]">
           Save goals
         </Button>
         <p className="text-dim text-[14px] font-semibold">{MEDICAL_TEXT} Points are estimated.</p>
@@ -270,7 +270,7 @@ function AddGoal({ used, onAdd }: { used: NutrientGoal[]; onAdd: (g: NutrientGoa
   const [amount, setAmount] = useState<number | null>(null)
   const taken = used.some((u) => u.key === key && u.kind === kind)
   return (
-    <fieldset className="border-line rounded-2xl border-[2.5px] border-dashed p-3">
+    <fieldset className="border-line rounded-2xl border-[1.5px] border-dashed p-3">
       <legend className="px-1 font-bold">Add a goal</legend>
       <div className="grid grid-cols-2 gap-2">
         <Select aria-label="Nutrient" value={key} onChange={(e) => setKey(e.target.value as NutrientKey)}>

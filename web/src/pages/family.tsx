@@ -187,11 +187,11 @@ export function MemberCard({ m, onOpen }: { m: FamilyMemberCard; onOpen: () => v
   const avoid = [...m.allergens.map(allergenLabel), ...m.customIngredients]
   return (
     <Card tilt className="h-full p-0">
-      <button type="button" onClick={onOpen} className="flex h-full w-full flex-col gap-3 rounded-[26px] p-4 text-left">
+      <button type="button" onClick={onOpen} className="flex h-full w-full flex-col gap-3 rounded-[18px] p-4 text-left">
         <span className="flex w-full items-center gap-3">
           <Avatar name={m.name} color={m.color} size={52} />
           <span className="min-w-0 flex-1">
-            <span className="num block truncate text-[21px]">
+            <span className="num block truncate text-[18px]">
               {m.name}
               {m.isMe && ' (you)'}
             </span>
@@ -199,7 +199,7 @@ export function MemberCard({ m, onOpen }: { m: FamilyMemberCard; onOpen: () => v
           </span>
           {m.shareDiary && (
             <Ring size={74} width={9} color="var(--brand)" value={goal ? used! / goal : 0} label={goal ? `${formatNumber(used!, 0)} of ${goal} ${word}` : `${formatNumber(used!, 0)} ${word}`}>
-              <span className="num text-[20px]">{formatNumber(used!, 0)}</span>
+              <span className="num text-[18px]">{formatNumber(used!, 0)}</span>
             </Ring>
           )}
         </span>
@@ -263,7 +263,7 @@ function Invites({ f }: { f: FamilyDetail }) {
       <p className="font-semibold">Send the link, or read them the code. Codes stop working after 7 days.</p>
       {f.invites.length ? (
         f.invites.map((i) => (
-          <div key={i.id} className="rounded-[22px] bg-card p-4 shadow-card">
+          <div key={i.id} className="rounded-2xl bg-card p-4 shadow-card">
             <p className="num text-center text-[34px] tracking-[.12em]" data-code>
               {i.code}
             </p>
@@ -485,7 +485,7 @@ export function Join() {
           {q.data.members} {q.data.members === 1 ? 'person is' : 'people are'} already here.
         </p>
         <div className="rounded-2xl bg-chip-soft p-4 text-left font-semibold text-chip-text">
-          <p className="num mb-1 text-[19px]">Before you join</p>
+          <p className="num mb-1 text-[17px]">Before you join</p>
           {SHARE_TEXT}
         </div>
         {error && <Alert>{error}</Alert>}
@@ -494,7 +494,7 @@ export function Join() {
         ) : (
           <Button
             busy={busy}
-            className="min-h-16 text-[20px]"
+            className="min-h-13 text-[18px]"
             onClick={async () => {
               setBusy(true)
               setError('')

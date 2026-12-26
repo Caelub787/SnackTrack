@@ -9,6 +9,7 @@ import type { FoodView, LookupResult, Recipe } from '../../shared/types.ts'
 import { db, schema as s } from '../db/index.ts'
 import { findShared, loadRaw, lookupBarcode, patchFrom, pickData, resolveFood, saveOff, searchFoods, searchOff } from '../food/lookup.ts'
 import { offPath, parseOff } from '../food/off.ts'
+import { withPhoto, withPhotos } from '../food/photos.ts'
 import { SourceDown } from '../food/usda.ts'
 import { env } from '../env.ts'
 import { requireFamily, requireManage } from '../lib/access.ts'
@@ -79,6 +80,7 @@ export async function foodRoutes(app: FastifyInstance) {
     const b = normalizeBarcode(code, q.format)
     if (!b.ok) throw badRequest(barcodeProblem(b), 'bad_barcode')
     const r = await lookupBarcode(b.gtin, u.id, { browserTried: !!q.browserTried })
+    if (r.status === 'found') return { ...r, food: await withPhoto(r.food) }
     return r.status === 'try_browser' ? { ...r, fetchUrl: env.offUrl + offPath(b.gtin) } : r
   })
 
@@ -93,20 +95,20 @@ export async function foodRoutes(app: FastifyInstance) {
     if (!ok || !ok.success) throw badRequest('That product could not be read.')
     // Values that look wrong are still shown to this person with a warning, but are not saved for others.
     if (!sanityWarnings(ok.data).length) await saveOff(b.gtin, ok.data, false)
-    return { status: 'found', food: { ...ok.data, ref: `off:${b.gtin}`, source: 'off', gtin: b.gtin, zeroDefault: false } }
+    return { status: 'found', food: await withPhoto({ ...ok.data, ref: `off:${b.gtin}`, source: 'off', gtin: b.gtin, zeroDefault: false }) }
   })
 
   app.get('/api/foods/search', async (req) => {
     const u = requireUser(req)
     const { q } = parse(z.object({ q: z.string().max(100).default('') }), req.query)
-    return { foods: await searchFoods(q, u.id) }
+    return { foods: await withPhotos(await searchFoods(q, u.id)) }
   })
   app.post('/api/foods/search-more', async (req) => {
     const u = requireUser(req)
     limit(`more:${u.id}`, 12, 6e4)
     const { q } = parse(z.object({ q: txt(100, 2) }), req.body)
     try {
-      return { foods: await searchOff(q) }
+      return { foods: await withPhotos(await searchOff(q)) }
     } catch (e) {
       if (e instanceof SourceDown) throw new HttpError(503, 'source_down', 'Open Food Facts is busy right now. Please try again in a minute.')
       throw e
@@ -154,7 +156,7 @@ export async function foodRoutes(app: FastifyInstance) {
         out.push({ ...f, ingredients: null })
       }
     }
-    return out
+    return withPhotos(out)
   }
   /** Like resolveFood, but never goes to an outside service. */
   async function resolveLight(r: string, userId: string) {
@@ -183,7 +185,7 @@ export async function foodRoutes(app: FastifyInstance) {
     } else {
       const r = await resolveFood(ref, u.id)
       if (!r) throw notFound('That food')
-      food = r.food
+      food = await withPhoto(r.food)
       hasShared = r.hasShared
     }
     const keys = [ref, food.ref, ...(food.baseRef ? [food.baseRef] : [])]

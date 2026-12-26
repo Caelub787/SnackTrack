@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { createServer, type IncomingMessage } from 'node:http'
 import { buildApp } from '../server/app.ts'
 import { env } from '../server/env.ts'
-import { offReads, offSearches } from '../server/food/off.ts'
+import { offPhotos, offReads, offSearches } from '../server/food/off.ts'
 import { clearAllLimits } from '../server/lib/limits.ts'
 import { checkDigit } from '../shared/barcode.ts'
 import { emptyNutrients, type FoodData, type Nutrients } from '../shared/nutrition.ts'
@@ -125,6 +125,7 @@ export async function fakeServices() {
     reset() {
       offReads.reset()
       offSearches.reset()
+      offPhotos.reset()
       state.offCalls = []
       state.usdaCalls = 0
       state.off = () => ({ status: 404, json: { status: 'failure', result: { id: 'product_not_found' } } })

@@ -64,6 +64,12 @@ export interface Food extends FoodData {
   /** The row this version was made from, if any. */
   baseRef?: string | null
   updatedAt?: string | null
+  photo?: FoodPhoto | null
+}
+/** `off` pictures load from Open Food Facts. `user` pictures were added by someone here. */
+export interface FoodPhoto {
+  url: string
+  from: 'off' | 'user'
 }
 
 export const GRAMS_PER_OZ = 28.349523125

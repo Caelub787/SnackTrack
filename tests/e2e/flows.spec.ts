@@ -15,9 +15,18 @@ for (const fun of ['Full', 'Calm', 'Off'] as const)
       await expect(page.getByText('not listed').first()).toBeVisible()
       await page.locator('[data-log]').click()
       // Another tap right away has to work, even while Chip is catching the food.
-      await page.getByRole('button', { name: 'Add a cup of water' }).click({ timeout: 1500 })
+      await page.getByRole('button', { name: 'Add 8 fl oz of water' }).click({ timeout: 1500 })
       await expect(entries(page)).toHaveCount(1)
       await expect(page.getByText('8 fl oz of')).toBeVisible()
+      // Any other cup size can be typed, and it stays as a button.
+      await page.getByRole('button', { name: 'Other' }).click()
+      await page.getByLabel('Fluid ounces').fill('27')
+      await page.getByRole('button', { name: 'Add it' }).click()
+      await expect(page.getByText('35 fl oz of')).toBeVisible()
+      await page.getByRole('button', { name: 'Add 27 fl oz of water' }).click()
+      await expect(page.getByText('62 fl oz of')).toBeVisible()
+      await page.getByRole('button', { name: 'Take away 27 fl oz of water' }).click()
+      await expect(page.getByText('35 fl oz of')).toBeVisible()
 
       await entries(page).getByRole('button').first().click()
       await page.getByRole('dialog').getByRole('button', { name: '2', exact: true }).click()
@@ -160,6 +169,37 @@ test('a bad barcode is explained and an Open Food Facts product is credited', as
   await page.getByRole('button', { name: 'Find', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Test Cocoa Spread' })).toBeVisible()
   await expect(page.getByText(/Open Food Facts/).first()).toBeVisible()
+})
+
+test('a photo can be added, is shown in search, and can be removed', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/food/usda:00049000006346')
+  await expect(page.locator('[data-photo="none"]')).toBeVisible()
+  // A big picture, the way a phone camera makes them. The app makes it small before sending.
+  const big = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 1600
+    c.height = 2000
+    const g = c.getContext('2d')!
+    g.fillStyle = '#f2c14e'
+    g.fillRect(0, 0, 1600, 2000)
+    for (let i = 0; i < 400; i++) {
+      g.fillStyle = `hsl(${i * 37}, 70%, 50%)`
+      g.fillRect((i * 97) % 1600, (i * 211) % 2000, 120, 90)
+    }
+    return c.toDataURL('image/png').split(',')[1]!
+  })
+  await page.locator('[data-photo-input]').setInputFiles({ name: 'box.png', mimeType: 'image/png', buffer: Buffer.from(big, 'base64') })
+  await expect(page.getByText('Photo added')).toBeVisible()
+  const img = page.locator('[data-photo="user"] img')
+  await expect(img).toBeVisible()
+  expect(await img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0 && i.naturalWidth <= 480)).toBe(true)
+  await page.goto('/search?q=lemonade')
+  await expect(page.locator('[data-food]').filter({ hasText: 'Test Lemonade' }).locator('img')).toBeVisible()
+  await page.goto('/food/usda:00049000006346')
+  await page.locator('[data-photo="user"]').click()
+  await page.getByRole('button', { name: 'Remove the photo' }).click()
+  await expect(page.locator('[data-photo="none"]')).toBeVisible()
 })
 
 test('editing shows one serving and leaves old days alone', async ({ page }) => {
