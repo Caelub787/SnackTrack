@@ -221,5 +221,8 @@ export function sanityWarnings(food: FoodData): string[] {
   if (over('addedSugar', 'sugar')) out.push('Added sugar is higher than total sugar.')
   if (over('fiber', 'carbs')) out.push('Fiber is higher than total carbs.')
   if (n.sodium !== null && weight !== null && n.sodium > weight * 400) out.push('The sodium looks too high. Check g and mg.')
+  // Fish sauce, about the saltiest liquid food, has around 80 mg in each ml.
+  const ml = food.basis === '100ml' ? 100 : food.basis === 'serving' && food.servingUnit === 'ml' ? food.servingSize : null
+  if (n.sodium !== null && ml !== null && ml > 0 && n.sodium > ml * 100) out.push('The sodium looks too high. Check g and mg.')
   return out
 }

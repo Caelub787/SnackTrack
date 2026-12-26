@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router'
 import { type FoodData, formatNumber } from '@shared/nutrition.ts'
 import { del, errorText, get, post } from '../api.ts'
-import { useMe, useRefresh } from '../data.ts'
-import { Alert, Bar, Button, Card, Confirm, Empty, Field, H2, Input, LinkButton, Load, Page, Sheet, toast } from '../ui.tsx'
+import { useMe, useMeQuery, useRefresh } from '../data.ts'
+import { Loading, Alert, Bar, Button, Card, Confirm, Empty, Field, H2, Input, LinkButton, Load, Page, Sheet, toast } from '../ui.tsx'
 
 interface Overview {
   databaseMb: number
@@ -31,12 +31,14 @@ const when = (t: string) => new Date(t).toLocaleString(undefined, { month: 'shor
 export function Admin() {
   const me = useMe()
   const nav = useNavigate()
+  const checking = useMeQuery().isFetching
   const q = useQuery<Overview>({ queryKey: ['admin', 'overview'], enabled: me.user.isAdmin, queryFn: () => get('/api/admin/overview') })
   const edits = useQuery<Edit[]>({ queryKey: ['admin', 'edits'], enabled: me.user.isAdmin, queryFn: () => get('/api/admin/edits') })
   const refresh = useRefresh()
   const [open, setOpen] = useState<Edit | null>(null)
   const [clear, setClear] = useState(false)
-  if (!me.user.isAdmin) return <Navigate to="/" replace />
+  // The copy saved on this phone can be older than the confirmed email, so wait for the fresh answer.
+  if (!me.user.isAdmin) return checking ? <Loading /> : <Navigate to="/" replace />
   return (
     <Page wide title="Admin" back={() => nav(-1)} actions={<Button small look="soft" icon="refresh" onClick={() => void refresh('admin')}>Refresh</Button>}>
       <Load q={q}>

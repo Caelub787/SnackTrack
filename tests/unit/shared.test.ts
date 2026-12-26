@@ -165,6 +165,8 @@ describe('label checks', () => {
     expect(N.sanityWarnings(food({ nutrients: { calories: 1600 } })).length).toBeGreaterThan(0)
     expect(N.sanityWarnings(food({ servingSize: 10 })).join()).toContain('weigh more')
     expect(N.sanityWarnings(food({ nutrients: { satFat: 20 } })).join()).toContain('Saturated fat')
+    // A real Open Food Facts entry for a cola has its sodium 1000 times too high.
+    expect(N.sanityWarnings(food({ basis: '100ml', nutrients: { calories: 39, fat: 0, satFat: 0, carbs: 11, fiber: null, sugar: 11, addedSugar: null, protein: 0, sodium: 12676 } })).join()).toContain('sodium')
   })
 })
 

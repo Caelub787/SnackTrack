@@ -1,9 +1,10 @@
 import { Readable } from 'node:stream'
 import { describe, expect, it } from 'vitest'
 import { jsonRecords } from '../../server/food/json-stream.ts'
+import { matchScore } from '../../server/food/match.ts'
 import { parseOff, RateQueue } from '../../server/food/off.ts'
 import { toUsdaRow, unpackNutrients, usdaToFood } from '../../server/food/usda.ts'
-import { nutrientsFor } from '../../shared/nutrition.ts'
+import { type Food, nutrientsFor } from '../../shared/nutrition.ts'
 
 describe('Open Food Facts reader', () => {
   const v = (value: number, extra = {}) => ({ value, unit: 'g', source: 'packaging', ...extra })
@@ -112,5 +113,15 @@ describe('big file reader', () => {
       for await (const r of jsonRecords(Readable.from(parts))) out.push(JSON.parse(r))
       expect(out).toEqual(foods)
     }
+  })
+})
+
+describe('search order', () => {
+  const row = (name: string, more: object) => ({ name, gtin: null, source: 'usda', ...more }) as Food
+  it('puts plain foods before products with the same name', () => {
+    const candy = row('Egg', { gtin: '00012345678905' })
+    expect(matchScore(row('Egg, whole, raw, fresh', {}), 'egg')).toBeGreaterThan(matchScore(candy, 'egg'))
+    expect(matchScore(row('Bananas, raw', {}), 'banana')).toBeGreaterThan(matchScore(row('Banana', { gtin: '00012345678905' }), 'banana'))
+    expect(matchScore(row('Eggplant, raw', {}), 'egg')).toBeLessThan(matchScore(candy, 'egg'))
   })
 })

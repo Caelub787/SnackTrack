@@ -20,7 +20,7 @@ if (!process.env.DATABASE_URL) {
 const { importUsda } = await import('../server/food/import.ts')
 const { pool } = await import('../server/db/index.ts')
 
-const PAGE = 'https://fdc.nal.usda.gov/download-datasets'
+const PAGE = 'https://fdc.nal.usda.gov/download-datasets/'
 const SITE = 'https://fdc.nal.usda.gov'
 const WANT = [
   { name: 'Foundation', re: /FoodData_Central_foundation_food_json_(\d{4}-\d{2}-\d{2})\.zip/g },

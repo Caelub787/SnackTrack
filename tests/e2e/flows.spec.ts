@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { CRACKERS, entries, expect, newCode, setFun, signUp, test } from './help.ts'
 import { upcSvg } from './barcode.ts'
 
@@ -237,4 +238,18 @@ test('every page opens without going wider than the screen', async ({ page }) =>
     await expect(page.locator('h1, h2').first()).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0)
   }
+})
+
+test('the admin page opens for the admin and nobody else', async ({ page, browser }, info) => {
+  test.skip(info.project.name !== 'computer', 'There is one admin, so this runs once.')
+  await signUp(page)
+  await page.goto('/admin')
+  await expect(page).toHaveURL(/\/$/)
+  const boss = await (await browser.newContext({ extraHTTPHeaders: { 'cf-connecting-ip': crypto.randomUUID() } })).newPage()
+  await signUp(boss, 'Boss', 'admin@example.com')
+  execFileSync('npx', ['tsx', 'scripts/admin-verify.ts', 'admin@example.com'], { env: { ...process.env, ADMIN_EMAIL: 'admin@example.com', DATABASE_URL: process.env.E2E_DATABASE_URL ?? 'postgres://postgres@localhost:5544/snacktrack_e2e' } })
+  await boss.goto('/admin')
+  await expect(boss.getByText(/MB/).first()).toBeVisible()
+  await boss.screenshot({ path: info.outputPath('admin.png'), fullPage: true })
+  await boss.context().close()
 })

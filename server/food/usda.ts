@@ -71,6 +71,17 @@ export function tidyName(t: string): string {
 }
 const text = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.replace(/\s+/g, ' ').trim().slice(0, max) : null)
 
+/** RACC and NLEA serving are label law words for a normal serving. */
+function portionText(p: any): string {
+  const unit = p.measureUnit?.name && p.measureUnit.name !== 'undetermined' ? p.measureUnit.name : ''
+  return [p.amount ?? p.value ?? 1, unit, p.modifier ?? '']
+    .join(' ')
+    .replace(/\bNLEA serving\b|\bRACC\b/g, 'serving')
+    .replace(/\s*\(1 serving\)/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80)
+}
 /** Handles both the download files and the live API, which use slightly different shapes. */
 export function toUsdaRow(f: any): UsdaRow | null {
   const name = text(f?.description, 200)
@@ -99,12 +110,15 @@ export function toUsdaRow(f: any): UsdaRow | null {
     if (!servingSize) servingUnit = null
     household = text(f.householdServingFullText, 80)?.toLowerCase() ?? null
   } else {
-    const p = (f.foodPortions ?? []).find((x: any) => Number(x.gramWeight) > 0)
+    // The way people count it comes first, like 1 medium banana or 1 large egg.
+    const all = (f.foodPortions ?? []).filter((x: any) => Number(x.gramWeight) > 0).map((x: any) => ({ g: Number(x.gramWeight), text: portionText(x) }))
+    const likes = [/^egg/i.test(name) ? /^1 large\b/ : /^(oil|honey|butter|sugar|syrup|salad dressing|mayonnaise|jam)/i.test(name) ? /^1 (tbsp|tablespoon)\b/ : /^1 medium\b/, /^1 large\b/, /^1 (breast|fillet|slice|fruit)\b/, /^1 cup,? (chopped|sliced|cubes|slices)\b/]
+    const odd = /^1 (bunch|head|pint|quart|lb|package|container)\b|jumbo|extra large|pureed|yield from|tsp|tbsp|fl oz|leaf|sprig/
+    const p = likes.map((re) => all.find((x: any) => re.test(x.text))).find(Boolean) ?? all.find((x: any) => !odd.test(x.text)) ?? all[0]
     if (p) {
-      servingSize = Number(p.gramWeight)
+      servingSize = p.g
       servingUnit = 'g'
-      const unit = p.measureUnit?.name && p.measureUnit.name !== 'undetermined' ? p.measureUnit.name : ''
-      household = text([p.amount ?? p.value ?? 1, unit, p.modifier ?? ''].join(' '), 80)
+      household = p.text
     }
   }
   const category = typeof f.foodCategory === 'object' ? f.foodCategory?.description : f.foodCategory
@@ -112,7 +126,7 @@ export function toUsdaRow(f: any): UsdaRow | null {
     fdcId,
     gtin,
     kind,
-    name: tidyName(name),
+    name: tidyName(name.replace(/ \(Includes foods for USDA's Food Distribution Program\)/i, '')),
     brand: kind === 'b' ? (tidyName(text(f.brandName, 80) ?? text(f.brandOwner, 80) ?? '') || null) : null,
     perMl: servingUnit === 'ml',
     servingSize,

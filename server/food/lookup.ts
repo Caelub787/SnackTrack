@@ -213,7 +213,7 @@ export async function searchFoods(q: string, userId: string, limit = 40): Promis
   const [mine, shared, basic, brandedRows, off] = await Promise.all([
     db.select().from(m).where(and(eq(m.userId, userId), sql`${vec(sql`${m.data} ->> 'name'`, sql`${m.data} ->> 'brand'`)} @@ ${query}`)).limit(limit),
     db.select().from(p).where(and(eq(p.hidden, false), sql`${vec(p.name, p.brand)} @@ ${query}`)).limit(limit),
-    db.select().from(u).where(and(sql`${u.kind} <> 'b'`, sql`${vec(u.name, u.brand)} @@ ${query}`)).orderBy(sql`length(${u.name})`).limit(limit),
+    db.select().from(u).where(and(sql`${u.kind} <> 'b'`, sql`${vec(u.name, u.brand)} @@ ${query}`)).orderBy(sql`length(${u.name})`).limit(400),
     db.select({ food: u }).from(branded).innerJoin(u, eq(u.fdcId, branded.id)).orderBy(branded.len).limit(limit),
     db.select().from(s.offFoods).where(sql`to_tsvector('english', (${s.offFoods.data} ->> 'name') || ' ' || coalesce(${s.offFoods.data} ->> 'brand', '')) @@ ${query}`).limit(limit),
   ])
