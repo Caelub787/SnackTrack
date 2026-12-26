@@ -57,7 +57,7 @@ export function Settings() {
           <NameForm key={p.id} p={p} />
           <div className="mt-3 flex flex-wrap gap-1" role="radiogroup" aria-label="Color">
             {PERSON_COLORS.map((c, i) => (
-              <button key={c} type="button" role="radio" aria-checked={p.color === i} aria-label={['Mint', 'Gold', 'Pink', 'Purple', 'Blue', 'Orange'][i]} onClick={() => void savePerson(p, { color: i })} className={cx('grid size-12 place-items-center rounded-2xl border-[3px]', p.color === i ? 'border-grape' : 'border-transparent')}>
+              <button key={c} type="button" role="radio" aria-checked={p.color === i} aria-label={['Mint', 'Gold', 'Pink', 'Purple', 'Blue', 'Orange'][i]} onClick={() => void savePerson(p, { color: i })} className={cx('grid size-12 place-items-center rounded-2xl border-[3px]', p.color === i ? 'border-brand' : 'border-transparent')}>
                 <span className="size-8 rounded-xl border-2 border-[#2b1b3d]" style={{ background: c }} />
               </button>
             ))}
@@ -183,7 +183,7 @@ function Row({ to, onClick, icon, title, sub }: { to?: string; onClick?: () => v
   const nav = useNavigate()
   return (
     <button type="button" onClick={onClick ?? (() => nav(to!))} className="border-line hover:bg-soft/60 flex min-h-16 w-full items-center gap-3 border-t-2 py-2 text-left first:border-0">
-      <span className="bg-grape-soft text-grape-text grid size-11 shrink-0 place-items-center rounded-2xl">
+      <span className="bg-brand-soft text-brand-text grid size-11 shrink-0 place-items-center rounded-2xl">
         <Icon name={icon} />
       </span>
       <span className="min-w-0 flex-1">

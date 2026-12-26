@@ -198,7 +198,7 @@ export function MemberCard({ m, onOpen }: { m: FamilyMemberCard; onOpen: () => v
             <span className="text-dim text-[14px] font-semibold">{[m.isOwner && 'Owner', m.managed && 'No login'].filter(Boolean).join(', ') || 'Member'}</span>
           </span>
           {m.shareDiary && (
-            <Ring size={74} width={9} color="var(--grape)" value={goal ? used! / goal : 0} label={goal ? `${formatNumber(used!, 0)} of ${goal} ${word}` : `${formatNumber(used!, 0)} ${word}`}>
+            <Ring size={74} width={9} color="var(--brand)" value={goal ? used! / goal : 0} label={goal ? `${formatNumber(used!, 0)} of ${goal} ${word}` : `${formatNumber(used!, 0)} ${word}`}>
               <span className="num text-[20px]">{formatNumber(used!, 0)}</span>
             </Ring>
           )}

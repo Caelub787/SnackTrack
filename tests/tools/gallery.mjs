@@ -8,10 +8,10 @@ const js = r.outputFiles[0].text.replaceAll('</script', '<\\/script')
 writeFileSync(
   process.argv[2],
   `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Chip animations</title>
-<meta name="claude:search" content="A gallery of every animation of Chip, the SnackTrack mascot, a purple bag of chips with a face, arms and legs. A switch at the top shows him in turquoise too. Tap an animation to see it big, or step through them with Back and Next. Also shows the still logo at small sizes.">
+<meta name="claude:search" content="A gallery of every animation of Chip, the SnackTrack mascot, a turquoise bag of chips with a face, arms and legs. Tap an animation to see it big, or step through them with Back and Next. Also shows the still logo at small sizes.">
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800&display=swap">
 <style>
-:root{color-scheme:light;--main:#6a35d9;--edge:#4a1fa6}*{box-sizing:border-box;min-width:0}
+:root{color-scheme:light;--main:#0b7d74;--edge:#075e57}*{box-sizing:border-box;min-width:0}
 body{margin:0;background:#fff8ec;color:#2b1b3d;font:600 16px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip}
 h1,h2,.bar b,.grid b{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;line-height:1.1;margin:0}
 header{background:#fbeed7;display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center;padding:20px max(16px,calc(50vw - 600px)) 0}

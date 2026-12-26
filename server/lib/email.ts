@@ -8,7 +8,7 @@ export async function sendEmail(to: string, subject: string, lines: string[], bu
   if (!emailReady()) return false
   const html = `<div style="font-family:system-ui,sans-serif;max-width:480px;margin:auto;padding:24px;color:#2b1b3d"><h1 style="font-size:24px">${esc(APP_NAME)}</h1>${lines
     .map((l) => `<p style="font-size:16px;line-height:1.5">${esc(l)}</p>`)
-    .join('')}<p><a href="${esc(button.url)}" style="display:inline-block;background:#6a35d9;color:#fff;padding:14px 22px;border-radius:14px;text-decoration:none;font-weight:700">${esc(button.text)}</a></p><p style="font-size:13px;color:#6b5a7d">If the button does not work, copy this link: ${esc(button.url)}</p></div>`
+    .join('')}<p><a href="${esc(button.url)}" style="display:inline-block;background:#0b7d74;color:#fff;padding:14px 22px;border-radius:14px;text-decoration:none;font-weight:700">${esc(button.text)}</a></p><p style="font-size:13px;color:#6b5a7d">If the button does not work, copy this link: ${esc(button.url)}</p></div>`
   try {
     const res = await fetch(`${env.brevoUrl}/smtp/email`, {
       method: 'POST',

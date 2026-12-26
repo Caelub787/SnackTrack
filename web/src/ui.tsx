@@ -15,9 +15,9 @@ export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Bool
 /* ---------- buttons ---------- */
 type Look = 'main' | 'soft' | 'plain' | 'danger' | 'teal'
 const LOOK: Record<Look, string> = {
-  main: 'bg-grape text-white shadow-btn active:shadow-none active:translate-y-[3px]',
+  main: 'bg-brand text-white shadow-btn active:shadow-none active:translate-y-[3px]',
   teal: 'bg-teal text-[#10231f] shadow-[0_4px_0_#0f9f91] active:shadow-none active:translate-y-[3px]',
-  soft: 'bg-grape-soft text-grape-text',
+  soft: 'bg-brand-soft text-brand-text',
   plain: 'bg-card text-ink border-[2.5px] border-line',
   danger: 'bg-coral-soft text-coral-text',
 }
@@ -184,7 +184,7 @@ export function Toggle({ on, onChange, label, hint, disabled }: { on: boolean; o
         {hint && <p className="text-[14px] text-dim">{hint}</p>}
       </div>
       <button type="button" role="switch" aria-checked={on} aria-labelledby={id} disabled={disabled} onClick={() => (buzz(), onChange(!on))} className={cx('grid h-12 w-16 shrink-0 place-items-center disabled:opacity-50')}>
-        <span className={cx('flex h-9 w-16 items-center rounded-full border-[2.5px] px-[3px] transition-colors', on ? 'justify-end border-grape bg-grape' : 'justify-start border-dim bg-soft')}>
+        <span className={cx('flex h-9 w-16 items-center rounded-full border-[2.5px] px-[3px] transition-colors', on ? 'justify-end border-brand bg-brand' : 'justify-start border-dim bg-soft')}>
           <motion.span layout transition={spring.tab} className={cx('size-6 rounded-full', on ? 'bg-white' : 'bg-dim')} />
         </span>
       </button>
@@ -197,8 +197,8 @@ export function Choice<T extends string>({ value, options, onChange, label, wrap
     <div role="radiogroup" aria-label={label} className={cx('flex gap-1 rounded-[20px] bg-soft p-1', wrap && 'flex-wrap')}>
       {options.map((o) => (
         <button key={o.key} type="button" role="radio" aria-checked={o.key === value} onClick={() => (buzz(), onChange(o.key))} className="relative min-h-11 min-w-0 flex-1 rounded-2xl px-2 text-[15px] font-extrabold whitespace-nowrap">
-          {o.key === value && <motion.span layoutId={id} transition={spring.tab} className="absolute inset-0 rounded-2xl bg-card shadow-card dark:bg-grape-soft" />}
-          <span className={cx('relative', o.key === value ? 'text-grape-text' : 'text-dim')}>{o.label}</span>
+          {o.key === value && <motion.span layoutId={id} transition={spring.tab} className="absolute inset-0 rounded-2xl bg-card shadow-card dark:bg-brand-soft" />}
+          <span className={cx('relative', o.key === value ? 'text-brand-text' : 'text-dim')}>{o.label}</span>
         </button>
       ))}
     </div>
@@ -206,7 +206,7 @@ export function Choice<T extends string>({ value, options, onChange, label, wrap
 }
 export function CheckPill({ on, onChange, children }: { on: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
   return (
-    <motion.button type="button" aria-pressed={on} onClick={() => (buzz(), onChange(!on))} whileTap={{ scale: 0.92 }} transition={spring.pop} className={cx('inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] px-4 text-[15px] font-bold', on ? 'border-grape bg-grape-soft text-grape-text' : 'border-line bg-card')}>
+    <motion.button type="button" aria-pressed={on} onClick={() => (buzz(), onChange(!on))} whileTap={{ scale: 0.92 }} transition={spring.pop} className={cx('inline-flex min-h-11 items-center gap-1.5 rounded-full border-[2.5px] px-4 text-[15px] font-bold', on ? 'border-brand bg-brand-soft text-brand-text' : 'border-line bg-card')}>
       <Icon name={on ? 'check' : 'plus'} size={18} />
       {children}
     </motion.button>
@@ -261,7 +261,7 @@ export function Ring({ value, color, size = 132, width = 14, children, label }: 
     </div>
   )
 }
-export function Bar({ value, color = 'var(--grape)' }: { value: number; color?: string }) {
+export function Bar({ value, color = 'var(--brand)' }: { value: number; color?: string }) {
   const fun = useFun()
   return (
     <div className="h-3 overflow-hidden rounded-full bg-soft" aria-hidden="true">
@@ -404,7 +404,7 @@ export function Toasts() {
             {t.action && (
               <button
                 type="button"
-                className="min-h-11 rounded-xl px-3 font-extrabold text-[#ffd36b] underline underline-offset-4 dark:text-[#5b28c7]"
+                className="min-h-11 rounded-xl px-3 font-extrabold text-[#ffd36b] underline underline-offset-4 dark:text-[#08685c]"
                 onClick={() => {
                   t.action!.run()
                   setAll((a) => a.filter((x) => x.id !== t.id))

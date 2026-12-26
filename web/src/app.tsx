@@ -216,7 +216,7 @@ function PhoneTop({ me }: { me: Me }) {
     <div className="safe-t lg:hidden">
       <div className="mx-auto flex max-w-3xl items-center gap-2 px-4 pt-2">
         <Logo size={34} />
-        <span className="num flex-1 text-[21px] text-grape-text">{APP_NAME}</span>
+        <span className="num flex-1 text-[21px] text-brand-text">{APP_NAME}</span>
         {waiting > 0 && <span className="rounded-full bg-chip-soft px-3 py-1 text-[13px] font-extrabold text-chip-text">{waiting} to send</span>}
         <NavLink to="/settings" aria-label="Settings" className="grid size-12 place-items-center rounded-2xl">
           <span className="relative">
@@ -239,9 +239,9 @@ function TabBar({ active }: { active?: string }) {
       <div className="relative mx-auto grid max-w-3xl grid-cols-5">
         {i >= 0 && <Marker at={i} />}
         {TABS.map((t) => (
-          <NavLink key={t.to} to={t.to} end={t.to === '/'} className={cx('relative flex min-h-[72px] flex-col items-center justify-center gap-0.5 text-[13px] font-extrabold select-none', active === t.to ? 'text-grape-text' : 'text-dim')}>
+          <NavLink key={t.to} to={t.to} end={t.to === '/'} className={cx('relative flex min-h-[72px] flex-col items-center justify-center gap-0.5 text-[13px] font-extrabold select-none', active === t.to ? 'text-brand-text' : 'text-dim')}>
             {t.to === '/scan' ? (
-              <motion.span whileTap={{ scaleX: 1.08, scaleY: 0.86 }} transition={spring.pop} className="-mt-7 grid size-15 place-items-center rounded-[22px] bg-grape text-white shadow-btn">
+              <motion.span whileTap={{ scaleX: 1.08, scaleY: 0.86 }} transition={spring.pop} className="-mt-7 grid size-15 place-items-center rounded-[22px] bg-brand text-white shadow-btn">
                 <Icon name="scan" size={32} />
               </motion.span>
             ) : (
@@ -265,7 +265,7 @@ function Marker({ at }: { at: number }) {
   }, [at])
   return (
     <motion.span aria-hidden="true" className="absolute top-2 left-0 grid h-14 w-1/5 place-items-center" initial={false} animate={{ x: `${at * 100}%`, scaleX: [1 + far * 0.35, 1], scaleY: [1 - Math.min(0.4, far * 0.16), 1] }} transition={{ ...spring.tab, scaleX: { duration: 0.32, ease: 'easeOut' }, scaleY: { duration: 0.32, ease: 'easeOut' } }}>
-      <span className={cx('h-14 rounded-[20px]', at === 2 ? 'w-0' : 'bg-grape-soft w-[88%]')} />
+      <span className={cx('h-14 rounded-[20px]', at === 2 ? 'w-0' : 'bg-brand-soft w-[88%]')} />
     </motion.span>
   )
 }
@@ -279,14 +279,14 @@ function SideMenu({ me, onHelp }: { me: Me; onHelp: () => void }) {
     <aside className="border-line fixed inset-y-0 left-0 z-30 hidden w-60 flex-col overflow-y-auto border-r-[2.5px] bg-card p-3 lg:flex">
       <NavLink to="/" className="mb-3 flex items-center gap-2 px-2 py-2">
         <Logo />
-        <span className="num text-[25px] text-grape-text">{APP_NAME}</span>
+        <span className="num text-[25px] text-brand-text">{APP_NAME}</span>
       </NavLink>
       <nav aria-label="Main" className="grid gap-1">
         {items.map((t) => {
           const on = t.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(t.to)
           return (
-            <NavLink key={t.to} to={t.to} end={t.to === '/'} className={cx('group relative flex min-h-12 items-center gap-3 rounded-2xl px-3 font-extrabold', on ? 'text-grape-text' : 'text-dim hover:text-ink')}>
-              {on && <motion.span layoutId="side" transition={spring.tab} className="bg-grape-soft absolute inset-0 rounded-2xl" />}
+            <NavLink key={t.to} to={t.to} end={t.to === '/'} className={cx('group relative flex min-h-12 items-center gap-3 rounded-2xl px-3 font-extrabold', on ? 'text-brand-text' : 'text-dim hover:text-ink')}>
+              {on && <motion.span layoutId="side" transition={spring.tab} className="bg-brand-soft absolute inset-0 rounded-2xl" />}
               <span className="relative transition-transform group-hover:scale-115 group-hover:-rotate-6">
                 <Icon name={t.icon} size={25} />
               </span>

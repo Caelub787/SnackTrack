@@ -3,7 +3,6 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Chip } from '../../web/src/chip/Chip.tsx'
 import { VIEW } from '../../web/src/chip/ChipSvg.tsx'
-import { COLORS, TURQUOISE } from '../../web/src/chip/rig.ts'
 import { PEEK_EDGE, type SceneName } from '../../web/src/chip/scenes.ts'
 
 type Row = [SceneName, string, string]
@@ -13,17 +12,6 @@ const GROUPS: [string, string, Row[]][] = [
   ['When you tap him', 'He picks one at random. The last three are rare surprises.', [['giggle', 'Giggles', 'Tap'], ['wink', 'Winks', 'Tap'], ['spin', 'Does a flip', 'Tap'], ['flex', 'Flexes', 'Tap'], ['sneeze', 'Sneezes', 'Rare'], ['peekaboo', 'Peekaboo', 'Rare'], ['moonwalk', 'Moonwalks', 'Rare']]],
   ['Faces', 'Expressions used in small spots.', [['happy', 'Happy', ''], ['excited', 'Excited', ''], ['hungry', 'Hungry', ''], ['chewing', 'Chewing', ''], ['thinking', 'Thinking', ''], ['surprised', 'Surprised', ''], ['confused', 'Confused', ''], ['sleepy', 'Sleepy', ''], ['proud', 'Proud', ''], ['oops', 'Oops', '']]],
 ]
-/** The colors he can wear. The second set also recolors the buttons, to show how the app would follow. */
-const LOOKS = { Purple: { chip: {}, main: '#6a35d9', edge: '#4a1fa6' }, Turquoise: { chip: TURQUOISE, main: '#0e8f84', edge: '#086a62' } }
-type Look = keyof typeof LOOKS
-function wear(look: Look) {
-  const root = document.documentElement.style
-  for (const k of Object.keys(COLORS)) root.removeProperty(`--chip-${k}`)
-  for (const [k, v] of Object.entries(LOOKS[look].chip)) root.setProperty(`--chip-${k}`, v)
-  root.setProperty('--main', LOOKS[look].main)
-  root.setProperty('--edge', LOOKS[look].edge)
-}
-
 /** Plays the scenes that end over and over, with a short rest. */
 function Again({ scene, size }: { scene: SceneName; size: number }) {
   const [n, setN] = useState(0)
@@ -36,8 +24,6 @@ function Gallery(): ReactNode {
   const all = GROUPS.flatMap((g) => g[2])
   const [on, setOn] = useState<SceneName>('eat')
   const [size, setSize] = useState(0)
-  const [look, setLook] = useState<Look>('Purple')
-  useEffect(() => wear(look), [look])
   useEffect(() => {
     const fit = () => setSize(Math.min(400, window.innerWidth * 0.7))
     fit()
@@ -53,14 +39,6 @@ function Gallery(): ReactNode {
         <img src={LOGO} alt="The still logo" width={52} height={52} />
         <h1>Meet Chip</h1>
         <p>Tap any animation below to see it big.</p>
-        <div className="looks" role="group" aria-label="Color">
-          {(Object.keys(LOOKS) as Look[]).map((l) => (
-            <button key={l} aria-pressed={l === look} onClick={() => setLook(l)}>
-              <i style={{ background: l === 'Purple' ? COLORS.bag : TURQUOISE.bag }} />
-              {l}
-            </button>
-          ))}
-        </div>
       </header>
       <section className="stage" aria-label="Big view">
         <div className="big">{size > 0 && <Again scene={on} size={size} />}</div>

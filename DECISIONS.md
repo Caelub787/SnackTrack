@@ -52,5 +52,5 @@ Small choices made while building, and why.
 
 34. Plain USDA foods come before products in search, so "egg" finds an egg first. Their starting amount is the one people count with, like 1 medium banana.
 35. The full USDA import of October 2026 came to 256 MB with ingredients, far under the 700 MB stop.
-36. Chip is a purple bag, the same purple as the buttons, with chips sticking out of his top. Each of his colors can be changed with a CSS variable, so another color is a small change.
+36. Chip is a turquoise bag, and the buttons use a darker turquoise so white text stays easy to read. He has chips sticking out of his top. Each of his colors can be changed with a CSS variable, so another color is a small change.
 37. His animations are whole poses with smooth curves between them, and his hands swing around the shoulder like an arm does. A script steps through every scene and fails on any jump.

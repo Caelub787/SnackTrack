@@ -35,7 +35,7 @@ export function About() {
           <OffCredit />
           <p>
             US product and basic food data comes from{' '}
-            <a className="text-grape-text font-bold underline" href="https://fdc.nal.usda.gov" target="_blank" rel="noreferrer">
+            <a className="text-brand-text font-bold underline" href="https://fdc.nal.usda.gov" target="_blank" rel="noreferrer">
               USDA FoodData Central
             </a>
             , which is in the public domain. Other products were added by people who use this app.

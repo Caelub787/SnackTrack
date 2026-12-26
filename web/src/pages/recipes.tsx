@@ -60,7 +60,7 @@ export function Recipes() {
                         </span>
                       </button>
                       {s.points && <PointsTag points={pointsOf(r.perServing, f.zeroDefault)} />}
-                      {r.kind === 'meal' && <IconButton icon="plus" label={`Add ${r.name}`} className="bg-grape-soft text-grape-text" onClick={() => log(r)} />}
+                      {r.kind === 'meal' && <IconButton icon="plus" label={`Add ${r.name}`} className="bg-brand-soft text-brand-text" onClick={() => log(r)} />}
                     </Card>
                   </Item>
                 )

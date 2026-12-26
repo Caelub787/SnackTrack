@@ -58,7 +58,7 @@ export function DayScreen({ personId, name, startDate, mine }: { personId: strin
           mine && people.length > 1 ? (
             <div className="flex gap-1" role="group" aria-label="Pick whose diary to use">
               {people.map((x) => (
-                <button key={x.id} type="button" aria-pressed={x.id === personId} aria-label={`Use ${x.name}'s diary`} title={x.name} onClick={() => setWho(x.id)} className={cx('rounded-2xl border-[3px] p-0.5', x.id === personId ? 'border-grape' : 'border-transparent opacity-60')}>
+                <button key={x.id} type="button" aria-pressed={x.id === personId} aria-label={`Use ${x.name}'s diary`} title={x.name} onClick={() => setWho(x.id)} className={cx('rounded-2xl border-[3px] p-0.5', x.id === personId ? 'border-brand' : 'border-transparent opacity-60')}>
                   <Avatar name={x.name} color={x.color} size={40} />
                 </button>
               ))}
@@ -217,7 +217,7 @@ function Summary({ day, points, calories, unknown, missingCal }: { day: Day; poi
   return (
     <Card tilt className="overflow-hidden">
       <div className="flex items-center gap-4">
-        <Ring value={goal ? used / goal : 0} color="var(--grape)" label={goal === null ? `${Math.round(used)} ${word} so far` : `${Math.round(used)} of ${goal} ${word}`}>
+        <Ring value={goal ? used / goal : 0} color="var(--brand)" label={goal === null ? `${Math.round(used)} ${word} so far` : `${Math.round(used)} of ${goal} ${word}`}>
           <div className="num text-[40px] leading-none">
             <Roll value={left === null ? used : Math.max(0, left)} />
           </div>
@@ -266,7 +266,7 @@ function Nutrients({ day, total, missing }: { day: Day; total: ReturnType<typeof
     <Card>
       <div className="mb-2 flex items-center">
         <H2 className="flex-1">Nutrients</H2>
-        <button type="button" className="text-grape-text min-h-11 rounded-xl px-2 font-extrabold" onClick={() => setAll(true)}>
+        <button type="button" className="text-brand-text min-h-11 rounded-xl px-2 font-extrabold" onClick={() => setAll(true)}>
           See all
         </button>
       </div>
@@ -348,10 +348,10 @@ function Note({ day }: { day: Day }) {
   return (
     <Card>
       <div className="flex items-center gap-2">
-        <Icon name="note" className="text-grape-text" />
+        <Icon name="note" className="text-brand-text" />
         <H2 className="flex-1">Note</H2>
         {day.access.manage && (
-          <button type="button" className="text-grape-text min-h-11 rounded-xl px-2 font-extrabold" onClick={() => (setText(day.note ?? ''), setOpen(true))}>
+          <button type="button" className="text-brand-text min-h-11 rounded-xl px-2 font-extrabold" onClick={() => (setText(day.note ?? ''), setOpen(true))}>
             {day.note ? 'Change' : 'Write one'}
           </button>
         )}
@@ -421,7 +421,7 @@ function MealCard({ day, meal, onEdit }: { day: Day; meal: Meal; onEdit: (id: st
             </p>
           )}
         </div>
-        {day.access.log && <IconButton icon="plus" label={`Add food to ${meal}`} onClick={add} className="bg-grape-soft text-grape-text" />}
+        {day.access.log && <IconButton icon="plus" label={`Add food to ${meal}`} onClick={add} className="bg-brand-soft text-brand-text" />}
       </div>
       <ul className="mt-1">
         <AnimatePresence initial={false}>

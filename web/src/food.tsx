@@ -66,7 +66,7 @@ export function FoodCard({ food, onAdd, onPick }: { food: Food; onAdd?: (f: Food
           {inside}
         </Link>
       )}
-      {onAdd && <IconButton icon="plus" label={`Add ${food.name}`} onClick={() => onAdd(food)} className="mr-2 bg-grape-soft text-grape-text" />}
+      {onAdd && <IconButton icon="plus" label={`Add ${food.name}`} onClick={() => onAdd(food)} className="mr-2 bg-brand-soft text-brand-text" />}
     </motion.div>
   )
 }
@@ -105,9 +105,9 @@ export function AmountPicker({ food, value, onChange }: { food: FoodData; value:
   return (
     <div className="grid gap-3">
       <div className="flex items-stretch gap-2">
-        <IconButton icon="minus" label="Less" className="h-14 bg-grape-soft text-grape-text" disabled={value.qty <= step / 2} onClick={() => set(value.qty > step ? value.qty - step : value.qty / 2)} />
+        <IconButton icon="minus" label="Less" className="h-14 bg-brand-soft text-brand-text" disabled={value.qty <= step / 2} onClick={() => set(value.qty > step ? value.qty - step : value.qty / 2)} />
         <NumberInput aria-label="Amount" value={value.qty || null} onChange={(v) => onChange({ ...value, qty: v ?? 0 })} className="num w-20 min-w-0 flex-1 text-center text-[22px]" />
-        <IconButton icon="plus" label="More" className="h-14 bg-grape-soft text-grape-text" onClick={() => set(value.qty < step ? step : value.qty + step)} />
+        <IconButton icon="plus" label="More" className="h-14 bg-brand-soft text-brand-text" onClick={() => set(value.qty < step ? step : value.qty + step)} />
         <Select aria-label="Unit" value={value.unit} onChange={(e) => onChange(convert(food, value, e.target.value as AmountUnit))} className="min-w-0 flex-[1.6]">
           {units.map((u) => (
             <option key={u} value={u}>
@@ -119,7 +119,7 @@ export function AmountPicker({ food, value, onChange }: { food: FoodData; value:
       {value.unit === 'serving' && (
         <div className="flex gap-2" role="group" aria-label="Quick amounts">
           {[0.25, 0.5, 1, 1.5, 2].map((q) => (
-            <button key={q} type="button" aria-pressed={value.qty === q} onClick={() => set(q)} className={cx('num min-h-11 flex-1 rounded-xl border-[2.5px] text-[16px]', value.qty === q ? 'border-grape bg-grape-soft text-grape-text' : 'border-line bg-card')}>
+            <button key={q} type="button" aria-pressed={value.qty === q} onClick={() => set(q)} className={cx('num min-h-11 flex-1 rounded-xl border-[2.5px] text-[16px]', value.qty === q ? 'border-brand bg-brand-soft text-brand-text' : 'border-line bg-card')}>
               {{ 0.25: '¼', 0.5: '½', 1: '1', 1.5: '1½', 2: '2' }[q]}
             </button>
           ))}
@@ -254,11 +254,11 @@ export function Macros({ nutrients }: { nutrients: Nutrients }) {
 export const OffCredit = () => (
   <p className="text-dim text-[14px]">
     This information comes from{' '}
-    <a className="text-grape-text font-bold underline" href="https://world.openfoodfacts.org" target="_blank" rel="noreferrer">
+    <a className="text-brand-text font-bold underline" href="https://world.openfoodfacts.org" target="_blank" rel="noreferrer">
       Open Food Facts
     </a>{' '}
     and is shared under the{' '}
-    <a className="text-grape-text font-bold underline" href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">
+    <a className="text-brand-text font-bold underline" href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">
       ODbL license
     </a>
     .

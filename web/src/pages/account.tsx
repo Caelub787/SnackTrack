@@ -18,7 +18,7 @@ function Shell({ scene, sign, title, sub, children }: { scene: SceneName; sign?:
         <div className="hidden lg:block">
           <Chip scene={scene} size={340} signText={sign} />
         </div>
-        <p className="num mt-1 text-[40px] text-grape-text lg:text-[60px]">{APP_NAME}</p>
+        <p className="num mt-1 text-[40px] text-brand-text lg:text-[60px]">{APP_NAME}</p>
         <p className="text-dim mb-4 font-bold">Food and points for the whole family</p>
       </div>
       <Card className="lg:flex-1 lg:p-7">
@@ -78,10 +78,10 @@ export function Login() {
           Sign in
         </Button>
         <div className="flex flex-wrap justify-between gap-x-4 font-bold">
-          <Link className="text-grape-text flex min-h-11 items-center underline" to="/signup" state={loc.state}>
+          <Link className="text-brand-text flex min-h-11 items-center underline" to="/signup" state={loc.state}>
             Make an account
           </Link>
-          <Link className="text-grape-text flex min-h-11 items-center underline" to="/forgot">
+          <Link className="text-brand-text flex min-h-11 items-center underline" to="/forgot">
             Forgot password
           </Link>
         </div>
@@ -116,7 +116,7 @@ export function Signup() {
         <Button type="submit" busy={f.busy} wide>
           Start snacking
         </Button>
-        <Link className="text-grape-text flex min-h-11 items-center font-bold underline" to="/login" state={loc.state}>
+        <Link className="text-brand-text flex min-h-11 items-center font-bold underline" to="/login" state={loc.state}>
           I already have an account
         </Link>
       </form>
@@ -150,7 +150,7 @@ export function Forgot() {
           </Button>
         </form>
       )}
-      <Link className="text-grape-text mt-3 flex min-h-11 items-center font-bold underline" to="/login">
+      <Link className="text-brand-text mt-3 flex min-h-11 items-center font-bold underline" to="/login">
         Back to sign in
       </Link>
     </Shell>

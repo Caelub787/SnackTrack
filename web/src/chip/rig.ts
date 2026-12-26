@@ -48,7 +48,7 @@ export interface Pose {
   /** Fingers: 0 is open, 1 is a fist. */
   gL: number
   gR: number
-  /** Pointing finger, 0 to 1. */
+  /** Pointing with the first finger, 0 to 1. Below 0 the middle finger sticks out, which only the confused face uses. */
   pL: number
   pR: number
   /** Thumb, from -1 to 1. The sign picks the side. */
@@ -79,22 +79,20 @@ export const REST: Pose = {
 /** Each color can be changed from outside with a CSS variable of the same name. */
 export const COLORS = {
   ink: '#2b1b3d',
-  bag: '#7b4ae8',
-  bagDark: '#5a2cc6',
-  bagLight: '#ab8cff',
+  bag: '#1fc4b2',
+  bagDark: '#0e9a8f',
+  bagLight: '#8af0e2',
   band: '#fff4dc',
-  inside: '#2c1263',
+  inside: '#0a4a47',
   glove: '#fffaf0',
   shoe: '#fffaf0',
   sole: '#ffc23d',
   chip: '#ffc93f',
   chipDark: '#e9992b',
-  blush: '#ff8fb5',
-  mouth: '#3b1033',
+  blush: '#ff9d8f',
+  mouth: '#4a1230',
   tongue: '#ff8195',
 }
-/** Other colors he can wear. Only the bag changes, the rest stays. */
-export const TURQUOISE: Partial<typeof COLORS> = { bag: '#1fc4b2', bagDark: '#0e9a8f', bagLight: '#8af0e2', inside: '#0a4a47', blush: '#ff9d8f', mouth: '#4a1230' }
 export type ColorName = keyof typeof COLORS
 export const paint = (name: ColorName) => `var(--chip-${name}, ${COLORS[name]})`
 
@@ -227,18 +225,26 @@ function curveAngle(l: Curve) {
 
 /** The glove points right, with the wrist at (0, 0). Fingers curl in smoothly, so a hand never snaps shut. */
 export const PALM = 'M-2 0C-2 -7 3 -10.500 9 -10.500C15 -10.500 19.500 -6 19.500 0C19.500 6 15 10.500 9 10.500C3 10.500 -2 7 -2 0Z'
-function fingers(curl: number, point: number, thumb: number) {
+function fingers(curl: number, point: number, thumb: number, side: number) {
+  const first = clamp(point)
+  const middle = clamp(-point)
+  const shut = Math.max(first, middle)
   let d = ''
-  for (const deg of [-36, 0, 36]) {
-    const a = (deg * Math.PI) / 180
-    const c = deg === 0 ? lerp(curl, 0, point) : Math.max(curl, point)
-    const from = 8
-    const to = from + lerp(8.5, 2, c) + (deg === 0 ? point * 9 + 1 : 0)
-    d += `M${r1(9 + Math.cos(a) * from)} ${r1(Math.sin(a) * from)}L${r1(9 + Math.cos(a) * to)} ${r1(Math.sin(a) * to)}`
+  for (const n of [-1, 0, 1]) {
+    const a = (n * 36 * Math.PI) / 180
+    // The first finger is the one nearest his thumb. It swings round to point straight ahead.
+    const out = n === side ? first : n === 0 ? middle : 0
+    const c = out ? lerp(curl, 0, out) : Math.max(curl, shut)
+    const aim = n === side ? a * (1 - first) : a
+    const from: Pt = [9 + Math.cos(a) * 8, Math.sin(a) * 8 + (n === side ? side * first * 2 : 0)]
+    const len = lerp(8.5, 2, c) + out * 10
+    d += `M${r1(from[0])} ${r1(from[1])}L${r1(from[0] + Math.cos(aim) * len)} ${r1(from[1] + Math.sin(aim) * len)}`
   }
-  if (Math.abs(thumb) > 0.04) {
-    const s = Math.sign(thumb)
-    d += `M7 ${r1(-s * 6)}L${r1(5)} ${r1(-s * (6 + Math.abs(thumb) * 15))}`
+  // A pointing hand shows its thumb beside the first finger, so it can only read as pointing.
+  const t = Math.abs(thumb) > first * 0.5 ? thumb : -side * first * 0.5
+  if (Math.abs(t) > 0.04) {
+    const s = Math.sign(t)
+    d += `M7 ${r1(-s * 6)}L${r1(5)} ${r1(-s * (6 + Math.abs(t) * 15))}`
   }
   return d
 }
@@ -387,7 +393,7 @@ export function frame(p: Pose, past: Pose = p): Frame {
     out[`arm${s}`] = { d: a.d, strokeWidth: r1(9 * a.thin) }
     out[`armO${s}`] = { d: a.d, strokeWidth: r1(9 * a.thin + 6) }
     out[`hand${s}`] = { transform: `translate(${f(a.hand)}) rotate(${r1(a.angle)})` }
-    const fd = fingers(clamp(p[`g${s}`]), clamp(p[`p${s}`]), p[`t${s}`])
+    const fd = fingers(clamp(p[`g${s}`]), p[`p${s}`], p[`t${s}`], -k)
     out[`fingers${s}`] = { d: fd }
     out[`fingersO${s}`] = { d: fd }
 
