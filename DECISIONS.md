@@ -63,3 +63,4 @@ Small choices made while building, and why.
 44. The opening screen is always dark purple, the same as the home screen icon, so launching looks like one thing in light and dark mode. The page draws it with CSS before any script loads, then the app takes it over with the live Chip and it lifts away when the server answers.
 45. The logo in the app is built into the app's files (`web/src/chip/logo.svg`), so a phone can never show an old saved copy. The service worker also fetches the icons again with each new version.
 46. Diary entries show the food's photo. The day lookup finds them by ref, and a private food's photo is only given to its owner.
+47. Only the arrows (and the arrow keys) change the day. Swiping the page did it too easily while scrolling. The first tab is called Home.

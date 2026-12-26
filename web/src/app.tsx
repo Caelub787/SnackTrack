@@ -113,7 +113,7 @@ function OnlyOut() {
 }
 
 const TABS: { to: string; icon: IconName; label: string }[] = [
-  { to: '/', icon: 'today', label: 'Today' },
+  { to: '/', icon: 'today', label: 'Home' },
   { to: '/search', icon: 'search', label: 'Find' },
   { to: '/scan', icon: 'scan', label: 'Scan' },
   { to: '/family', icon: 'family', label: 'Family' },
@@ -159,7 +159,7 @@ function Shell() {
 
   const [help, setHelp] = useState(false)
   const go = (to: string) => () => nav(to)
-  useKeys({ t: go('/'), '/': () => (loc.pathname === '/search' ? document.querySelector<HTMLInputElement>('[data-search]')?.focus() : nav('/search')), s: go('/scan'), q: go('/quick'), f: go('/family'), p: go('/progress'), r: go('/recipes'), g: go('/goals'), '?': () => setHelp(true) })
+  useKeys({ h: go('/'), t: go('/'), '/': () => (loc.pathname === '/search' ? document.querySelector<HTMLInputElement>('[data-search]')?.focus() : nav('/search')), s: go('/scan'), q: go('/quick'), f: go('/family'), p: go('/progress'), r: go('/recipes'), g: go('/goals'), '?': () => setHelp(true) })
 
   if (me === undefined) {
     if (q.error)
@@ -193,7 +193,7 @@ function Shell() {
       <CornerChip me={me} />
       <Sheet open={help} onClose={() => setHelp(false)} title="Keyboard shortcuts">
         <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-[16px]">
-          {[['T', 'Today'], ['/', 'Find food'], ['S', 'Scan'], ['Q', 'Quick add'], ['F', 'Family'], ['P', 'Progress'], ['R', 'Recipes'], ['G', 'Goals'], ['← →', 'Change the day'], ['Esc', 'Close a window']].map(([k, v]) => (
+          {[['H', 'Home'], ['/', 'Find food'], ['S', 'Scan'], ['Q', 'Quick add'], ['F', 'Family'], ['P', 'Progress'], ['R', 'Recipes'], ['G', 'Goals'], ['← →', 'Change the day'], ['Esc', 'Close a window']].map(([k, v]) => (
             <div key={k} className="contents">
               <dt>
                 <kbd className="border-line num grid min-h-10 min-w-10 place-items-center rounded-xl border-[1.5px] border-b-[5px] bg-card px-2">{k}</kbd>

@@ -298,3 +298,27 @@ test('the admin page opens for the admin and nobody else', async ({ page, browse
   await boss.screenshot({ path: info.outputPath('admin.png'), fullPage: true })
   await boss.context().close()
 })
+
+test('swiping never changes the day, only the arrows do', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'needs a touch screen')
+  await signUp(page)
+  await expect(page.getByRole('link', { name: 'Home' })).toBeVisible()
+  const today = page.getByRole('button', { name: 'Today', exact: true })
+  await expect(today).toBeVisible()
+  const cdp = await page.context().newCDPSession(page)
+  const swipe = async (dx: number, dy: number) => {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 330 }] })
+    for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200 + (dx * i) / 8, y: 330 + (dy * i) / 8 }] })
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await page.waitForTimeout(400)
+  }
+  for (const [dx, dy] of [[160, 0], [-160, 0], [120, -90]] as const) {
+    await swipe(dx, dy)
+    await expect(today).toBeVisible()
+  }
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.getByRole('button', { name: 'Day before', exact: true }).click()
+  await expect(today).toBeHidden()
+  await page.getByRole('button', { name: 'Day after', exact: true }).click()
+  await expect(today).toBeVisible()
+})

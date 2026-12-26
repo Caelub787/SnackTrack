@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useDragControls, useMotionValue, useTransform } from 'motion/react'
+import { AnimatePresence, motion, useMotionValue, useTransform } from 'motion/react'
 import { type ReactNode, type TouchEvent, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import type { Meal } from '@shared/config.ts'
@@ -39,9 +39,6 @@ export function DayScreen({ personId, name, startDate, mine }: { personId: strin
     target.set(mine || canLog ? { ...(mine ? {} : { personId, name }), ...(date === today ? {} : { date }) } : {})
   }, [personId, name, date, today, mine, canLog])
   useKeys({ ArrowLeft: () => go(-1), ArrowRight: () => go(1) })
-  const drag = useDragControls()
-  const x = useMotionValue(0)
-  const fade = useTransform(x, [-160, 0, 160], [0.5, 1, 0.5])
   const [pull, bind] = usePull(async () => {
     await Promise.all([q.refetch(), qc.invalidateQueries({ queryKey: ['me'] })])
   })
@@ -67,22 +64,8 @@ export function DayScreen({ personId, name, startDate, mine }: { personId: strin
           ) : undefined
         }
       >
-        <motion.div
-          drag="x"
-          dragControls={drag}
-          dragListener={false}
-          dragDirectionLock
-          dragConstraints={{ left: 0, right: 0 }}
-          dragElastic={0.35}
-          style={{ x, opacity: fade }}
-          className="touch-pan-y"
-          onPointerDown={(e) => e.pointerType === 'touch' && !(e.target as Element).closest('[data-row],input,select') && drag.start(e)}
-          onDragEnd={(_e, i) => {
-            if (Math.abs(i.offset.x) < 60 && Math.abs(i.velocity.x) < 400) return
-            buzz()
-            go(i.offset.x > 0 ? -1 : 1)
-          }}
-        >
+        {/* Only the arrows change the day. Swiping did it too easily while scrolling. */}
+        <div>
           <div className="mb-4 flex items-center rounded-2xl bg-card shadow-card">
             <IconButton icon="back" label="Day before" onClick={() => go(-1)} />
             <button type="button" className="num min-h-12 flex-1 text-[18px]" onClick={() => (setDir(date > today ? -1 : 1), setDate(today))} aria-label={date === today ? 'Today' : `${prettyDate(date, today)}. Tap to go back to today`}>
@@ -105,7 +88,7 @@ export function DayScreen({ personId, name, startDate, mine }: { personId: strin
               <Loading />
             )}
           </motion.div>
-        </motion.div>
+        </div>
       </Page>
     </div>
   )

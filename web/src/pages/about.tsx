@@ -59,7 +59,7 @@ export function NotFound() {
       <Empty scene="lost" size={230} title="This page fell out of the bag">
         <p>Chip looked everywhere.</p>
         <LinkButton to="/" className="mt-4">
-          Back to today
+          Back to home
         </LinkButton>
       </Empty>
     </Page>
