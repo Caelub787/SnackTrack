@@ -1,0 +1,57 @@
+# SnackTrack
+
+A free family food and points tracker. One Fastify service serves the API and the built React app. Postgres on Neon. Everything must stay on free plans.
+
+## Rules that never change
+
+1. Everything runs on free plans. No paid service, no trial, nothing that needs a card.
+2. One free Render web service. One Neon Postgres project. Nothing is ever stored on Render's disk.
+3. Phone first, installed as a PWA. It must also look good on a computer.
+4. Never invent nutrition numbers. A missing value is `null` and shows "not listed". Never show a missing value as 0.
+5. Secrets live in environment variables only. Never commit them and never send them to the browser.
+6. The health check never touches the database. Never poll the database. Never build a pinger.
+7. Never log passwords, tokens, weights, or diary details. `error_log` holds the route and error type only.
+8. Never use the Weight Watchers or WW name, logo, colors, or text in the app. Points are called "Points" and labeled "estimated".
+9. Never say a food is safe. When nothing matches, say "No match found, always check the label".
+10. Kind wording only. Chip is never sad, angry, or disappointed about food, weight, or going over a goal. No streaks that punish.
+11. No weight targets or calorie cuts for anyone under 18, pregnant, or breastfeeding. The server enforces this.
+12. USDA rows, Open Food Facts rows, and our own rows stay in separate tables. Never blend them (ODbL).
+13. A failed lookup is not "not found". Never save it as not found.
+14. App text is short and plain, and does not use dashes to join words.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | API on 3000 and the web app on 5173 |
+| `npm run check` | Type check, lint, and unit and API tests |
+| `npm run test:e2e` | Playwright flows. Needs `npm run build` first |
+| `npm run build` then `npm start` | Production build and start |
+| `npm run db:generate` | Make a migration after changing `server/db/schema.ts` |
+| `npm run db:migrate` | Run migrations on `DATABASE_URL` |
+| `npm run db:seed` | Add a few basic USDA foods so search works before the import |
+| `npm run import:usda` | Load USDA data. Run from a computer, never on Render |
+| `npm run admin:verify -- you@example.com` | Confirm an email without Brevo |
+
+Tests need `TEST_DATABASE_URL` (default `postgres://postgres@localhost:5544/snacktrack_test`). They wipe that database.
+
+## Map
+
+- `shared/` logic used by both sides. `config.ts` has the app name and the points formula numbers.
+  - `nutrition.ts` nutrients, basis, amounts, unit conversion, sanity checks
+  - `points.ts`, `barcode.ts`, `allergens.ts`, `goals.ts`, `dates.ts`, `produce.ts`
+- `server/` `app.ts` builds the API. `lib/access.ts` is the only place that decides who can see a person. `food/lookup.ts` has the lookup order.
+- `web/src/` the React app. `motion.ts` holds every spring and timing. `chip/` holds the mascot. `offline.ts` holds the queue for entries made offline.
+- `scripts/` importer, seed, migrate, icons.
+
+## Database design
+
+- `users` have a login. `people` have a diary. A person belongs to a user (`user_id`) or is looked after by one (`managed_by`), never both.
+- `goals` one row per person. `families`, `family_members` (by person), `family_invites`.
+- `usda_foods`: `nutrients` is a `real[]` in the order of `NUTRIENTS`. Always per 100 g, or per 100 ml when `per_ml`. Branded rows are found by barcode.
+- `off_foods`: saved Open Food Facts rows. `server_checked` is false when a browser sent the values.
+- `products` and `product_versions`: shared products and fixes. A fix of an Open Food Facts row stores only the changed groups.
+- `private_foods`: "Only change mine".
+- `entries`: the diary. Each one holds a copy of the food, so product edits never change old days. The id is made on the phone, so a resend cannot add it twice.
+- Food refs look like `usda:<gtin14 or fdc id>`, `off:<gtin14>`, `shared:<uuid>`, `mine:<uuid>`, `recipe:<uuid>`.
+- Barcodes are always stored as 14 digits padded with zeros.

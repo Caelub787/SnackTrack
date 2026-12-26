@@ -1,0 +1,40 @@
+# Decisions
+
+Small choices made while building, and why.
+
+## Services and limits (checked December 26, 2026)
+
+1. **Render free:** sleeps after 15 minutes, takes up to a minute to wake, 750 hours a month shared by the whole workspace, SMTP ports 25, 465, and 587 blocked. This matches the plan.
+2. **Neon free:** 1 GB per project, 100 compute hours a month, 5 GB transfer, sleeps after 5 minutes. This matches the plan.
+3. **Brevo free:** 300 emails a day. `POST https://api.brevo.com/v3/smtp/email` with an `api-key` header.
+4. **Open Food Facts:** current version is v3.6, 15 product reads and 10 searches a minute for each IP address. v3 has no search, so "Search more products" uses their older search page, which is the only full text search on the main site.
+5. Open Food Facts changed its nutrition format in v3.5. The app reads the new format first and the old one as a backup. Values marked `estimate`, and energy that their system calculated (marked `~`), are left out because we only show numbers from a label or a lab.
+
+## Data
+
+6. The importer uses the USDA JSON files and not CSV. Each JSON record is complete, so it can be read one record at a time with no joins and little memory.
+7. The importer reads the branded file twice. The first pass finds the newest record for each barcode. The second pass writes only those. This keeps the database from growing with old rows that are replaced.
+8. USDA branded rows with a barcode that fails the check digit are skipped, since nobody could scan them.
+9. Branded foods are known by barcode (`usda:<barcode>`) because USDA gives a product a new id with each update.
+10. Search uses Postgres full text search with prefix matching. The index is much smaller than a trigram index on this many rows.
+11. An 8 digit code can be UPC E or EAN 8. The scanner tells us which. When typed by hand, a valid UPC E wins since this is mostly for US food.
+12. Total carbs use the US meaning (with fiber) when Open Food Facts lists it. If they only list the European value, that value is used.
+13. A recipe shows "not listed" for a nutrient if any food in it is missing that nutrient. A partial sum would look right and be wrong. The day view shows the sum and says how many foods did not list it.
+14. If Open Food Facts limits the server, the browser asks them directly. The server reads and checks that answer again, saves it as not checked, and replaces it with its own copy later.
+15. A fix of an Open Food Facts product stores only the group that changed (name, brand, numbers, or ingredients), so their data is not copied into our table.
+
+## Accounts and families
+
+16. The secret in email links sits after a `#` so it never shows up in server logs.
+17. An owner who leaves hands the family to the person who has been in it the longest. If nobody else has a login, the family is removed.
+18. Profiles that a person looks after leave the family with them.
+19. Removing someone turns off all open invite codes, so they cannot rejoin with an old one.
+20. Family never sees birth date, height, sex, or pregnancy, even though goals are shared. If a person has weight goals off for age or pregnancy, family is not told why.
+21. "Let my family log for me" also lets family fix or remove entries in that diary.
+22. Without a Brevo key nobody can confirm an email by link. `npm run admin:verify` does it from your computer.
+
+## Limits
+
+23. A person can add or fix 30 shared products an hour. The admin has no limit.
+24. Rate limits are kept in memory, since there is only one server.
+25. Migrations run during the Render build, not at each start, so waking up stays fast.
