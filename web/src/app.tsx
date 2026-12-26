@@ -243,7 +243,7 @@ function TabBar({ active }: { active?: string }) {
       <div className="relative mx-auto grid max-w-3xl grid-cols-5">
         {i >= 0 && <Marker at={i} />}
         {TABS.map((t) => (
-          <NavLink key={t.to} to={t.to} end={t.to === '/'} className={cx('relative flex min-h-[60px] flex-col items-center justify-center gap-0.5 text-[13px] font-bold select-none', active === t.to ? 'text-brand-text' : 'text-dim')}>
+          <NavLink key={t.to} to={t.to} end={t.to === '/'} className={cx('relative flex min-h-[66px] flex-col items-center justify-center gap-0.5 text-[13px] font-bold select-none', active === t.to ? 'text-brand-text' : 'text-dim')}>
             {t.to === '/scan' ? (
               <motion.span whileTap={{ scale: 0.92 }} transition={spring.pop} className="-mt-4 grid size-12 place-items-center rounded-2xl bg-brand text-white shadow-btn">
                 <Icon name="scan" size={32} />
@@ -268,8 +268,8 @@ function Marker({ at }: { at: number }) {
     from.current = at
   }, [at])
   return (
-    <motion.span aria-hidden="true" className="absolute top-2 left-0 grid h-14 w-1/5 place-items-center" initial={false} animate={{ x: `${at * 100}%`, scaleX: [1 + far * 0.35, 1], scaleY: [1 - Math.min(0.4, far * 0.16), 1] }} transition={{ ...spring.tab, scaleX: { duration: 0.32, ease: 'easeOut' }, scaleY: { duration: 0.32, ease: 'easeOut' } }}>
-      <span className={cx('h-14 rounded-[20px]', at === 2 ? 'w-0' : 'bg-brand-soft w-[88%]')} />
+    <motion.span aria-hidden="true" className="absolute inset-y-[5px] left-0 grid w-1/5 justify-items-center" initial={false} animate={{ x: `${at * 100}%`, scaleX: [1 + far * 0.35, 1], scaleY: [1 - Math.min(0.4, far * 0.16), 1] }} transition={{ ...spring.tab, scaleX: { duration: 0.32, ease: 'easeOut' }, scaleY: { duration: 0.32, ease: 'easeOut' } }}>
+      <span data-marker className={cx('h-full rounded-[18px]', at === 2 ? 'w-0' : 'bg-brand-soft w-[88%]')} />
     </motion.span>
   )
 }

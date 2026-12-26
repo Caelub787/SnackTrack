@@ -461,3 +461,21 @@ test('a profile picture can be added, moved into place, and removed', async ({ p
   await page.getByRole('button', { name: 'Remove the picture' }).click()
   await expect(page.getByRole('button', { name: 'Add a profile picture' })).toBeVisible()
 })
+
+test('the highlight sits in the middle of the tab that is open', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'The tab bar is only on phones')
+  await signUp(page)
+  const bar = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true })
+  for (const name of ['Home', 'Find', 'Family', 'Progress']) {
+    const tab = bar.getByRole('link', { name })
+    await tab.click()
+    // How far off the middle it is, and whether it stays inside the tab.
+    await expect(async () => {
+      const m = (await bar.locator('[data-marker]').boundingBox())!
+      const t = (await tab.boundingBox())!
+      expect(Math.abs(m.x + m.width / 2 - t.x - t.width / 2)).toBeLessThan(1)
+      expect(Math.abs(m.y + m.height / 2 - t.y - t.height / 2)).toBeLessThan(1)
+      expect(m.height).toBeLessThan(t.height - 6)
+    }).toPass({ timeout: 5000 })
+  }
+})
