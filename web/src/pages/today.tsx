@@ -216,7 +216,7 @@ function Summary({ day, points, calories, unknown, missingCal }: { day: Day; poi
             <p className="num text-[18px]">{goal === null ? 'So far' : left === 0 ? 'Right on your goal' : used === 0 ? 'Fresh bag, fresh day' : 'Looking good'}</p>
           )}
           <p className="text-dim font-semibold">
-            {goal === null ? 'No daily goal set.' : `${formatNumber(used, 0)} of ${goal} ${word} used`}
+            {goal === null ? (g.goal === 'maintain' ? 'No daily goal set.' : 'Your goal still needs a daily number.') : `${formatNumber(used, 0)} of ${goal} ${word} used`}
           </p>
           {mainPoints && g.weeklyExtraPoints > 0 && <p className="text-dim font-semibold">{weekLeft} weekly extra left</p>}
           {mainPoints && s.calories && (
@@ -227,7 +227,7 @@ function Summary({ day, points, calories, unknown, missingCal }: { day: Day; poi
           )}
           {goal === null && day.access.manage && !day.protected && (
             <LinkButton to="/goals" look="soft" small className="mt-2">
-              Set a goal
+              {g.goal === 'maintain' ? 'Set a goal' : 'Finish my goal'}
             </LinkButton>
           )}
         </div>

@@ -19,12 +19,12 @@ export function AddFood() {
 }
 export function EditFood() {
   const ref = useParams().ref!
-  const q = useFood(ref, useActive().id)
+  const q = useFood(ref, useActive().id, true)
   const nav = useNavigate()
-  if (q.data) return <Form title="Check the label" start={q.data.food} food={q.data.food} barcode={q.data.food.gtin && displayBarcode(q.data.food.gtin)} />
+  if (q.data && q.isFetchedAfterMount) return <Form title="Check the label" start={q.data.food} food={q.data.food} barcode={q.data.food.gtin && displayBarcode(q.data.food.gtin)} />
   return (
     <Page title="Check the label" back={() => nav(-1)}>
-      {q.error ? <ErrorState error={q.error} retry={() => void q.refetch()} /> : <Loading />}
+      {q.error && q.isFetchedAfterMount ? <ErrorState error={q.error} retry={() => void q.refetch()} /> : <Loading />}
     </Page>
   )
 }

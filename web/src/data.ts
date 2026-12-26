@@ -215,8 +215,9 @@ export function useZeroMap() {
 const seen = new Map<string, Food>()
 export const remember = (f: Food) => void seen.set(f.ref, f)
 export const recall = (ref: string) => seen.get(ref)
-export const useFood = (ref: string, personId: string) =>
-  useQuery<FoodView>({ queryKey: ['food', ref, personId], queryFn: () => get(`/api/foods/${encodeURIComponent(ref)}?personId=${personId}`) })
+/** Forms pass `newest`, then wait for `isFetchedAfterMount`, so they never save over newer data with the phone's old copy. */
+export const useFood = (ref: string, personId: string, newest = false) =>
+  useQuery<FoodView>({ queryKey: ['food', ref, personId], queryFn: () => get(`/api/foods/${encodeURIComponent(ref)}?personId=${personId}`), refetchOnMount: newest ? 'always' : true })
 /** Looks through what is saved on the phone. Used when there is no connection. */
 export function findSavedByBarcode(gtin: string): Food | undefined {
   for (const [, d] of qc.getQueriesData<{ foods: Food[] }>({ queryKey: ['foods'] })) {

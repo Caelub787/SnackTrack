@@ -9,7 +9,7 @@ import type { Access, Goals } from '@shared/types.ts'
 import { errorText, get, put } from '../api.ts'
 import { Chip } from '../chip/Chip.tsx'
 import { todayIn, useActive, useRefresh, useSettings } from '../data.ts'
-import { Alert, Button, Card, CheckPill, Choice, Field, H2, IconButton, Input, Load, NumberInput, Page, Select, toast, Toggle } from '../ui.tsx'
+import { Alert, Button, Card, CheckPill, Choice, Field, H2, IconButton, Input, Load, Loading, NumberInput, Page, Select, toast, Toggle } from '../ui.tsx'
 
 interface Data {
   goals: Goals
@@ -19,11 +19,12 @@ interface Data {
 }
 export function GoalsPage() {
   const p = useActive()
-  const q = useQuery<Data>({ queryKey: ['goals', p.id], queryFn: () => get(`/api/people/${p.id}/goals`) })
+  const q = useQuery<Data>({ queryKey: ['goals', p.id], queryFn: () => get(`/api/people/${p.id}/goals`), refetchOnMount: 'always' })
   const nav = useNavigate()
   return (
     <Page wide title={p.managed ? `${p.name}'s goals` : 'Goals'} sub={MEDICAL_TEXT} back={() => nav(-1)} actions={<Chip scene="proud" size={76} />}>
-      <Load q={q}>{(d) => <Form key={p.id} d={d} />}</Load>
+      {/* The form keeps its own copy, so it waits for the newest goals. Saving from an old copy would wipe them. */}
+      {q.isFetchedAfterMount ? <Load q={q}>{(d) => <Form key={p.id} d={d} />}</Load> : <Loading />}
     </Page>
   )
 }
@@ -48,13 +49,19 @@ function Form({ d }: { d: Data }) {
   const feet = g.heightCm === null ? null : Math.floor(Math.round(g.heightCm / 2.54) / 12)
   const inches = g.heightCm === null ? null : Math.round(g.heightCm / 2.54) % 12
 
-  const save = async () => {
+  // A goal with no daily number shows nothing on the home page, so empty boxes take the suggestion.
+  const wants = g.goal !== 'maintain' && tip?.ok ? tip.target : null
+  const autoCalories = g.dailyCalories ?? (g.dailyPoints === null ? wants : null)
+  const autoPoints = g.dailyPoints ?? (autoCalories ? suggestPointsBudget(autoCalories) : null)
+
+  const save = async (use?: Partial<Goals>) => {
     setBusy(true)
     setError('')
     try {
-      const { ...body } = g
+      const body = { ...g, dailyCalories: autoCalories, dailyPoints: autoPoints, ...use }
       if (safe) Object.assign(body, { goal: g.goal === 'lose' ? 'maintain' : g.goal, targetWeightKg: null, targetDate: null, dailyCalories: null, dailyPoints: null, weeklyExtraPoints: 0 })
       await put(`/api/people/${p.id}/goals`, { ...body, nutrientGoals: g.nutrientGoals.filter((n) => n.amount !== null) })
+      if (!safe) set({ dailyCalories: body.dailyCalories, dailyPoints: body.dailyPoints })
       if (!safe && kg && Math.abs(kg - (d.latestWeightKg ?? 0)) > 0.05) await put(`/api/people/${p.id}/weight/${today}`, { kg })
       await refresh('goals', 'day', 'progress', 'family', 'food')
       toast('Goals saved.')
@@ -146,7 +153,7 @@ function Form({ d }: { d: Data }) {
                 <p className="font-semibold">
                   Staying the same takes about {tip.maintain}.{tip.floorUsed && ` We never suggest less than ${tip.target}.`} This is an estimate.
                 </p>
-                <Button look="plain" small className="mt-3" onClick={() => set({ dailyCalories: tip.target, dailyPoints: suggestPointsBudget(tip.target) })}>
+                <Button look="plain" small className="mt-3" busy={busy} onClick={() => void save({ dailyCalories: tip.target, dailyPoints: suggestPointsBudget(tip.target) })}>
                   Use {tip.target} calories and {suggestPointsBudget(tip.target)} points
                 </Button>
               </div>
@@ -155,10 +162,10 @@ function Form({ d }: { d: Data }) {
             )}
             <div className="grid grid-cols-2 gap-3">
               <Field label="Daily calories">
-                <NumberInput inputMode="numeric" value={g.dailyCalories} onChange={(v) => set({ dailyCalories: v === null ? null : Math.round(v) })} className="num text-[18px]" />
+                <NumberInput inputMode="numeric" placeholder={autoCalories ? String(autoCalories) : undefined} value={g.dailyCalories} onChange={(v) => set({ dailyCalories: v === null ? null : Math.round(v) })} className="num text-[18px]" />
               </Field>
               <Field label="Daily points">
-                <NumberInput inputMode="numeric" value={g.dailyPoints} onChange={(v) => set({ dailyPoints: v === null ? null : Math.round(v) })} className="num text-[18px]" />
+                <NumberInput inputMode="numeric" placeholder={autoPoints ? String(autoPoints) : undefined} value={g.dailyPoints} onChange={(v) => set({ dailyPoints: v === null ? null : Math.round(v) })} className="num text-[18px]" />
               </Field>
             </div>
             {g.dailyCalories && suggestPointsBudget(g.dailyCalories) !== g.dailyPoints && (
@@ -169,6 +176,15 @@ function Form({ d }: { d: Data }) {
             <Field label="Weekly extra points" hint="Used when a day goes over. 0 turns this off.">
               <NumberInput inputMode="numeric" value={g.weeklyExtraPoints} onChange={(v) => set({ weeklyExtraPoints: Math.round(v ?? 0) })} />
             </Field>
+            {error && (
+              <div className="lg:hidden">
+                <Alert>{error}</Alert>
+              </div>
+            )}
+            {/* The other save button is far down on a phone and easy to miss. */}
+            <Button type="submit" wide busy={busy} className="lg:hidden">
+              Save goals
+            </Button>
           </Card>
         )}
       </div>

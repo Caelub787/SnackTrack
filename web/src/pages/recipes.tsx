@@ -6,7 +6,7 @@ import type { Recipe, RecipeItem } from '@shared/types.ts'
 import { del, errorText, get, post, put } from '../api.ts'
 import { logEntries, mealName, pointsOf, target, useMe, useRecipes, useRefresh, useSettings, useTarget, useZeroMap } from '../data.ts'
 import { AmountPicker, foodLine, MealPicker, NutritionLabel, PointsTag, TargetNote } from '../food.tsx'
-import { Alert, Button, Card, caught, Choice, Confirm, Empty, Field, H2, IconButton, Input, Item, LinkButton, Load, NumberInput, Page, Select, Sheet, Stagger, toast } from '../ui.tsx'
+import { Alert, Button, Card, caught, Choice, Confirm, Empty, Field, H2, IconButton, Input, Item, LinkButton, Load, Loading, NumberInput, Page, Select, Sheet, Stagger, toast } from '../ui.tsx'
 import { FoodSearch } from './search.tsx'
 
 export const recipeAsFood = (r: Recipe): Food => ({
@@ -80,7 +80,7 @@ export function Recipes() {
   )
 }
 
-const useRecipe = (id: string) => useQuery<Recipe>({ queryKey: ['recipes', id], queryFn: () => get(`/api/recipes/${id}`) })
+const useRecipe = (id: string, newest = false) => useQuery<Recipe>({ queryKey: ['recipes', id], queryFn: () => get(`/api/recipes/${id}`), refetchOnMount: newest ? 'always' : true })
 
 export function RecipePage() {
   const id = useParams().id!
@@ -182,8 +182,8 @@ export function RecipePage() {
 
 export const NewRecipe = () => <Builder />
 export function EditRecipe() {
-  const q = useRecipe(useParams().id!)
-  return <Load q={q}>{(r) => <Builder start={r} />}</Load>
+  const q = useRecipe(useParams().id!, true)
+  return q.isFetchedAfterMount ? <Load q={q}>{(r) => <Builder start={r} />}</Load> : <Loading />
 }
 
 function Builder({ start }: { start?: Recipe }) {

@@ -64,3 +64,5 @@ Small choices made while building, and why.
 45. The logo in the app is built into the app's files (`web/src/chip/logo.svg`), so a phone can never show an old saved copy. The service worker also fetches the icons again with each new version.
 46. Diary entries show the food's photo. The day lookup finds them by ref, and a private food's photo is only given to its owner.
 47. Only the arrows (and the arrow keys) change the day. Swiping the page did it too easily while scrolling. The first tab is called Home.
+48. A lose or gain goal saved with empty daily boxes takes the suggested calories and points, shown in gray in the boxes first. Without a daily number the home page had nothing to show. The suggestion button saves right away, and phones get a second save button right under the goal.
+49. The goals, recipe, and food forms wait for the newest data from the server. They used to open from the copy on the phone, and saving that could wipe newer changes.
