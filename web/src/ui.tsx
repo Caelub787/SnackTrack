@@ -427,7 +427,7 @@ const JOKES = [
   'Asking the dip for directions...',
   'Fluffing up the bag...',
   'Looking for the biggest chip...',
-  'Warming up the noodle arms...',
+  'Warming up for a juggle...',
   'Teaching a chip to do a backflip...',
   'Folding the bag back up neatly...',
 ]

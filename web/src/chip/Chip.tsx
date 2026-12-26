@@ -1,8 +1,8 @@
 import { type CSSProperties, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useFun } from '../fun.ts'
 import { crunch } from '../sound.ts'
-import { ChipSvg, propsFrame } from './ChipSvg.tsx'
-import { type Drag, frame, type Frame, type Pose } from './rig.ts'
+import { CHIPS, ChipSvg, type Props, propsFrame } from './ChipSvg.tsx'
+import { frame, type Frame, type Pose } from './rig.ts'
 import { RARE_SCENES, SCENES, type SceneName, TAP_SCENES } from './scenes.ts'
 import { onFrame, pointer } from './ticker.ts'
 import { mix } from './timeline.ts'
@@ -28,7 +28,9 @@ function painter(svg: SVGSVGElement) {
   const nodes = new Map<string, Element>()
   svg.querySelectorAll('[data-part]').forEach((n) => nodes.set((n as HTMLElement).dataset.part!, n))
   const arms = { L: svg.querySelector('[data-arm=L]')!, R: svg.querySelector('[data-arm=R]')! }
-  const slots = { back: svg.querySelector('[data-slot=back]')!, in: svg.querySelector('[data-slot=in]')!, front: svg.querySelector('[data-slot=front]')! }
+  const slot = (n: string) => svg.querySelector(`[data-slot=${n}]`)!
+  const slots = { in: slot('in'), under: slot('under'), front: slot('front'), over: slot('over') }
+  const chips = Array.from({ length: CHIPS }, (_, i) => svg.querySelector(`[data-chip-n="${i}"]`))
   const last = new Map<string, string | number>()
   const write = (part: string, attrs: Frame[string]) => {
     const n = nodes.get(part)
@@ -42,15 +44,30 @@ function painter(svg: SVGSVGElement) {
       else n.setAttribute(k === 'strokeWidth' ? 'stroke-width' : k, String(v))
     }
   }
-  return (f: Frame, p: Pose) => {
+  return (f: Frame, p: Pose, props: Props) => {
     for (const s of ['L', 'R'] as const) {
-      const slot = slots[p[`z${s}`]]
-      if (arms[s].parentNode !== slot) slot.appendChild(arms[s])
+      const to = slots[p[`z${s}`]]
+      if (arms[s].parentNode !== to) to.appendChild(arms[s])
     }
+    // A chip moves between layers, so it can sit inside the bag, under a hand, or over it.
+    chips.forEach((n, i) => {
+      const z = props.chips?.[i]?.z ?? 'over'
+      const to = slots[z]
+      if (!n || n.parentNode === to) return
+      if (z === 'in') to.prepend(n)
+      else to.appendChild(n)
+    })
     for (const part in f) write(part, f[part]!)
     if (f.body) write('bodyLine', f.body)
     if (f.mouth) write('mouthLine', f.mouth)
   }
+}
+
+/** The same loose things at another size. */
+function sized(p: Props, k: number): Props {
+  if (k >= 1) return p
+  const at = <T extends { s: number }>(o: T | undefined) => o && { ...o, s: o.s * k }
+  return { ...p, chips: p.chips?.map((c) => at(c)!), marks: p.marks?.map((m) => at(m)!), crumbs: p.crumbs?.map((c) => at(c)!), ticks: p.ticks?.map((c) => at(c)!), sign: at(p.sign), card: at(p.card), letter: at(p.letter) }
 }
 
 /** Blinks at uneven times. */
@@ -78,6 +95,8 @@ export function Chip({ scene = 'idle', size = 160, signText, className, style, t
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   const lastPose = useRef<Pose>(first.pose)
+  const lastProps = useRef<Props>(first.props)
+  const ran = useRef(false)
   const done = useRef(onDone)
   done.current = onDone
   const tweakRef = useRef(tweak)
@@ -93,14 +112,19 @@ export function Chip({ scene = 'idle', size = 160, signText, className, style, t
       const p = s.pose(t)
       tweakRef.current?.(p)
       lastPose.current = p
-      paint({ ...frame(p), ...propsFrame(s.props?.(t) ?? {}) }, p)
+      const props = s.props?.(t) ?? {}
+      paint({ ...frame(p), ...propsFrame(props) }, p, props)
       if (!s.loop) {
         const timer = setTimeout(() => (tap ? setTap(null) : done.current?.()), 900)
         return () => clearTimeout(timer)
       }
       return
     }
-    const from = lastPose.current
+    // A full turn counts as no turn, so he never unwinds after a flip.
+    const from = { ...lastPose.current, rot: ((((lastPose.current.rot + 180) % 360) + 360) % 360) - 180 }
+    const before = lastProps.current
+    const fresh = !ran.current
+    ran.current = true
     const seed = id.length + id.charCodeAt(id.length - 1)
     let start = 0
     let visible = true
@@ -119,8 +143,8 @@ export function Chip({ scene = 'idle', size = 160, signText, className, style, t
         const b = Math.sin(total * 2.1)
         p.puff += b * 0.5
         p.sq -= b * 0.012
-        p.hLy += Math.sin(total * 2.1 - 0.6) * 1.6
-        p.hRy += Math.sin(total * 2.1 - 0.9) * 1.6
+        p.hLy += Math.sin(total * 2.1 - 0.6) * 1.2
+        p.hRy += Math.sin(total * 2.1 - 0.9) * 1.2
         const blink = blinkAt(total, seed)
         p.lidL = Math.max(p.lidL, blink)
         p.lidR = Math.max(p.lidR, blink)
@@ -139,14 +163,12 @@ export function Chip({ scene = 'idle', size = 160, signText, className, style, t
       tweakRef.current?.(p)
       if (total < 0.22) p = mix(from, p, 1 - (1 - total / 0.22) ** 3)
       lastPose.current = p
-      // Arms trail behind the body, based on where the body was a moment ago.
-      const past = s.pose(s.loop ? (t - 0.075 + s.dur) % s.dur : Math.max(0, t - 0.075))
-      const cap = (n: number, m: number) => Math.max(-m, Math.min(m, n))
-      const vx = total < 0.3 ? 0 : cap(past.x - p.x, 14)
-      const vy = total < 0.3 ? 0 : cap(past.y - p.y, 14)
-      const drag: Drag = { hand: [vx * 0.5, vy * 0.35], arm: [vx * 1.6, vy * 1.4] }
-      const props = s.props?.(t) ?? {}
-      paint({ ...frame(p, drag), ...propsFrame(props) }, p)
+      // The chips on his head bounce, based on where the body was a moment ago.
+      const past = total < 0.3 ? p : s.pose(s.loop ? (t - 0.07 + s.dur) % s.dur : Math.max(0, t - 0.07))
+      // Loose things from the last scene shrink away first, then the new ones grow in. Nothing pops.
+      const props = fresh ? (s.props?.(t) ?? {}) : total < 0.12 ? sized(before, 1 - total / 0.12) : sized(s.props?.(t) ?? {}, Math.min(1, (total - 0.12) / 0.2))
+      lastProps.current = props
+      paint({ ...frame(p, past), ...propsFrame(props) }, p, props)
       if (props.crumbs?.length && total - lastCrunch > 0.38) {
         lastCrunch = total
         crunch()

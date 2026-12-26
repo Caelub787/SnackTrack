@@ -4,9 +4,10 @@
  *
  * Space: the ground is y = 0 and up is negative. Hands use the bag's own space, where
  * (0, 0) is the middle of the bag's bottom edge, so they follow when the bag moves.
+ * Feet use the ground's space, so they stay planted.
  */
-export type HandShape = 'open' | 'fist' | 'grip' | 'point' | 'thumb'
-export type Layer = 'back' | 'in' | 'front'
+export type Layer = 'in' | 'front'
+export type Pt = [number, number]
 
 export interface Pose {
   x: number
@@ -14,7 +15,8 @@ export interface Pose {
   rot: number
   /** 1 is fully squashed, below 0 is stretched. */
   sq: number
-  open: number
+  /** Leans the top of the bag sideways, in degrees. */
+  skew: number
   puff: number
   lookX: number
   lookY: number
@@ -35,153 +37,210 @@ export interface Pose {
   blush: number
   hLx: number
   hLy: number
+  /** Extra turn of the hand, in degrees. */
   hLr: number
-  hLb: number
   hRx: number
   hRy: number
   hRr: number
-  hRb: number
+  /** How much the arm bows. 1 is natural, 0 is straight, below 0 bows the other way. */
+  bL: number
+  bR: number
+  /** Fingers: 0 is open, 1 is a fist. */
+  gL: number
+  gR: number
+  /** Pointing finger, 0 to 1. */
+  pL: number
+  pR: number
+  /** Thumb, from -1 to 1. The sign picks the side. */
+  tL: number
+  tR: number
   fLx: number
   fLy: number
   fLr: number
   fRx: number
   fRy: number
   fRr: number
-  kL: number
-  kR: number
-  /** Chip held in a hand: size, and bites taken from 0 to 3. */
-  cL: number
-  cR: number
-  bite: number
-  handL: HandShape
-  handR: HandShape
+  /** Which way his shoes point. 0 is out to the sides, 1 is both right, -1 is both left. */
+  turn: number
   zL: Layer
   zR: Layer
 }
 
 export const REST: Pose = {
-  x: 0, y: 0, rot: 0, sq: 0, open: 0, puff: 0,
+  x: 0, y: 0, rot: 0, sq: 0, skew: 0, puff: 0,
   lookX: 0, lookY: 0, lidL: 0.06, lidR: 0.06, low: 0, pupil: 1, browY: 0, browL: 0, browR: 0,
-  mOpen: 0.25, mW: 17, smile: 0.8, mX: 0, mY: 0, tongue: 0.4, blush: 0.6,
-  hLx: -72, hLy: -14, hLr: 0, hLb: 0.75, hRx: 72, hRy: -14, hRr: 0, hRb: 0.75,
-  fLx: -25, fLy: 0, fLr: 0, fRx: 25, fRy: 0, fRr: 0, kL: 0.6, kR: 0.6,
-  cL: 0, cR: 0, bite: 0, handL: 'open', handR: 'open', zL: 'front', zR: 'front',
+  mOpen: 0.25, mW: 16, smile: 0.8, mX: 0, mY: 0, tongue: 0.4, blush: 0.6,
+  hLx: -66, hLy: -17, hLr: 0, hRx: 66, hRy: -17, hRr: 0, bL: 1, bR: 1,
+  gL: 0.25, gR: 0.25, pL: 0, pR: 0, tL: 0, tR: 0,
+  fLx: -21, fLy: 0, fLr: 0, fRx: 21, fRy: 0, fRr: 0, turn: 0,
+  zL: 'front', zR: 'front',
 }
 
+/** Each color can be changed from outside with a CSS variable of the same name. */
 export const COLORS = {
   ink: '#2b1b3d',
-  bag: '#19c5ae',
-  bagDark: '#0f9f91',
-  lid: '#16b09c',
-  bagLight: '#7ff0dc',
-  inside: '#3a1f63',
-  limb: '#6a35d9',
-  glove: '#fff6e3',
-  shoe: '#ff5d73',
-  sole: '#fff6e3',
-  chip: '#ffc23d',
-  chipDark: '#e8932a',
-  blush: '#ff8fa3',
-  mouth: '#5a1638',
-  tongue: '#ff7a8a',
+  bag: '#7b4ae8',
+  bagDark: '#5a2cc6',
+  bagLight: '#ab8cff',
+  band: '#fff4dc',
+  inside: '#2c1263',
+  glove: '#fffaf0',
+  shoe: '#fffaf0',
+  sole: '#ffc23d',
+  chip: '#ffc93f',
+  chipDark: '#e9992b',
+  blush: '#ff8fb5',
+  mouth: '#3b1033',
+  tongue: '#ff8195',
 }
+/** Other colors he can wear. Only the bag changes, the rest stays. */
+export const TURQUOISE: Partial<typeof COLORS> = { bag: '#1fc4b2', bagDark: '#0e9a8f', bagLight: '#8af0e2', inside: '#0a4a47', blush: '#ff9d8f', mouth: '#4a1230' }
+export type ColorName = keyof typeof COLORS
+export const paint = (name: ColorName) => `var(--chip-${name}, ${COLORS[name]})`
 
 /** How high the bag's bottom sits when he stands. */
-export const HIP = 46
-export const BAG_H = 128
-const ARM = 104
-const LEG = 50
+export const HIP = 38
+export const BAG_H = 118
+/** Just outside the bag's edge, so an arm looks the same in front of the bag or reaching into it. */
+export const SHOULDER: Pt = [56, -64]
+const ARM = 55
+const LEG = 37
+const NEAR = 22
+/** Where a held thing sits, along the hand. */
+const GRIP = 15
+export const MOUTH_Y = -40
 
 const r1 = (n: number) => Math.round(n * 10) / 10
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
-type Pt = [number, number]
+const clamp = (n: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, n))
+const f = (n: Pt) => `${r1(n[0])} ${r1(n[1])}`
 
 export function bagMatrix(p: Pose) {
   const sy = 1 - p.sq
-  const sx = 1 + p.sq * 0.75
+  const sx = 1 + p.sq * 0.7
   const a = (p.rot * Math.PI) / 180
   const c = Math.cos(a)
   const s = Math.sin(a)
+  const k = Math.tan((p.skew * Math.PI) / 180)
   const ox = p.x
   const oy = p.y - HIP
+  // Scale, then lean, then turn, then move.
+  const m = (x: number, y: number): Pt => {
+    const X = x * sx - k * y * sy
+    const Y = y * sy
+    return [ox + c * X - s * Y, oy + s * X + c * Y]
+  }
   return {
-    at: ([x, y]: Pt): Pt => [ox + c * x * sx - s * y * sy, oy + s * x * sx + c * y * sy],
-    css: `translate(${r1(ox)} ${r1(oy)}) rotate(${r1(p.rot)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)})`,
+    at: ([x, y]: Pt): Pt => m(x, y),
+    /** From the ground's space back into the bag's space. */
+    back: ([wx, wy]: Pt): Pt => {
+      const dx = wx - ox
+      const dy = wy - oy
+      const X = c * dx + s * dy
+      const Y = -s * dx + c * dy
+      const y = Y / sy
+      return [(X + k * y * sy) / sx, y]
+    },
+    css: `translate(${r1(ox)} ${r1(oy)}) rotate(${r1(p.rot)}) skewX(${r1(-p.skew)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)})`,
   }
 }
-
-/** The zigzag edge along the top of the bag. */
-function zig(w: number, y: (x: number) => number, up: number): Pt[] {
-  const n = 11
-  const out: Pt[] = []
-  for (let i = 0; i <= n * 2; i++) {
-    const x = -w + (2 * w * i) / (n * 2)
-    out.push([x, y(x) - (i % 2 ? up : 0)])
-  }
-  return out
-}
-const line = (pts: Pt[]) => pts.map(([x, y]) => `L${r1(x)} ${r1(y)}`).join('')
 
 function bag(p: Pose) {
-  const o = p.open
-  const w = 43 + o * 8
-  const b = p.puff * 3
-  const curve = (x: number) => 1 - (x / w) ** 2
-  const front = zig(w, (x) => -BAG_H + 6 + o * 20 * curve(x), 4.5)
-  const back = zig(w, (x) => -BAG_H + 6 - o * 13 * curve(x), 4.5)
-  const neckY = -106
-  const side = (s: number) => `C${s * (62 + b)} -26 ${s * (66 + b)} -64 ${s * (56 + b)} -88C${s * 53} -97 ${s * (45 + o * 3)} -101 ${s * (43 + o * 4)} ${neckY}`
-  const body =
-    `M-45 -5C-52 -4 -52 -4 -50 -8${side(-1)}` +
-    line(front) +
-    `L${r1(43 + o * 4)} ${neckY}C${45 + o * 3} -101 53 -97 ${56 + b} -88C${66 + b} -64 ${62 + b} -26 50 -8C52 -4 52 -4 45 -5` +
-    'Q22 1 0 0Q-22 1 -45 -5Z'
-  const inside = `M${-43 - o * 4} ${neckY}${line(back)}L${43 + o * 4} ${neckY}Z`
-  // Two pressed lines across the seal. They bend with the lip.
-  const seal = (dy: number, k: number) => `M${r1(-w + 1)} ${r1(-BAG_H + dy)}Q0 ${r1(-BAG_H + dy + o * 38 * k)} ${r1(w - 1)} ${r1(-BAG_H + dy)}`
-  return { body, inside, seal: seal(13, 0.95) + seal(18, 0.85) }
+  const b = p.puff * 2.4
+  const top = -BAG_H
+  // The torn rim: a row of small teeth that dips in the middle at the front and rises at the back.
+  const teeth = (dip: number, up: number) => {
+    const n = 9
+    let d = ''
+    for (let i = 1; i <= n * 2; i++) {
+      const x = -43 + (86 * i) / (n * 2)
+      const y = top + dip * (1 - (x / 43) ** 2) - (i % 2 ? up : 0)
+      d += `L${r1(x)} ${r1(y)}`
+    }
+    return d
+  }
+  const left = `C${-53 - b} -28 ${-55 - b} -82 -43 ${top}`
+  const right = `C${55 + b} -82 ${53 + b} -28 42 -9`
+  const body = `M-40 0L-42 -9${left}${teeth(7, 3.2)}${right}L40 0Q0 3 -40 0Z`
+  const inside = `M-43 ${top}${teeth(-15, 3.2)}Q0 ${top + 20} -43 ${top}Z`
+  // The lighter strip under the rim, and the pressed strip along the bottom.
+  const band = `M-60 ${top - 8}H60V${top + 8}Q0 ${top + 22} -60 ${top + 8}Z`
+  return { body, inside, band }
 }
 
-const splitCubic = (a: Pt, b: Pt, c: Pt, d: Pt) => {
-  const m = (p: Pt, q: Pt): Pt => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]
-  const ab = m(a, b)
-  const bc = m(b, c)
-  const cd = m(c, d)
-  const x = m(ab, bc)
-  const y = m(bc, cd)
-  const mid = m(x, y)
-  const f = (n: Pt) => `${r1(n[0])} ${r1(n[1])}`
-  return { upper: `M${f(a)}C${f(ab)} ${f(x)} ${f(mid)}`, lower: `M${f(mid)}C${f(y)} ${f(cd)} ${f(d)}` }
+/** Length of a curve, measured in a few straight steps. */
+function curveLength(a: Pt, b: Pt, c: Pt, d: Pt) {
+  let len = 0
+  let px = a[0]
+  let py = a[1]
+  for (let i = 1; i <= 8; i++) {
+    const t = i / 8
+    const u = 1 - t
+    const x = u * u * u * a[0] + 3 * u * u * t * b[0] + 3 * u * t * t * c[0] + t * t * t * d[0]
+    const y = u * u * u * a[1] + 3 * u * u * t * b[1] + 3 * u * t * t * c[1] + t * t * t * d[1]
+    len += Math.hypot(x - px, y - py)
+    px = x
+    py = y
+  }
+  return len
 }
 
-/** A noodle: it keeps its length when it can, bends when there is slack, and stretches when pulled. */
-function limb(a: Pt, d: Pt, len: number, bend: number, side: number, drag: Pt, over?: { k: number; b: Pt; c: Pt }) {
+/**
+ * A soft limb with a fixed length. It bows toward `out`, which points away from the body,
+ * so elbows and knees never fold in toward him. When pulled past its length it thins a little.
+ */
+function limb(a: Pt, d: Pt, len: number, out: Pt, amount: number) {
   const dx = d[0] - a[0]
   const dy = d[1] - a[1]
-  const dist = Math.hypot(dx, dy) || 1
-  const slack = Math.sqrt(Math.max(0, len * len - dist * dist))
-  // Elbows and knees point away from the body, or down when the hand crosses in front.
-  const lean = ((-dy / dist) * side + (dx / dist) * 0.55) * 3
-  const h = slack * 0.62 * bend * Math.max(-1, Math.min(1, lean))
+  const dist = Math.hypot(dx, dy) || 0.001
   const nx = -dy / dist
   const ny = dx / dist
-  let b: Pt = [a[0] + dx * 0.28 + nx * h + drag[0] * 0.6, a[1] + dy * 0.28 + ny * h + drag[1] * 0.6]
-  let c: Pt = [a[0] + dx * 0.74 + nx * h + drag[0], a[1] + dy * 0.74 + ny * h + drag[1]]
-  if (over && over.k > 0) {
-    b = [lerp(b[0], over.b[0], over.k), lerp(b[1], over.b[1], over.k)]
-    c = [lerp(c[0], over.c[0], over.k), lerp(c[1], over.c[1], over.k)]
+  const side = Math.sin(clamp((nx * out[0] + ny * out[1]) * 1.6, -1, 1) * (Math.PI / 2)) * amount
+  const ctrl = (c: number): [Pt, Pt] => [
+    [a[0] + dx * 0.3 + nx * c, a[1] + dy * 0.3 + ny * c],
+    [a[0] + dx * 0.74 + nx * c, a[1] + dy * 0.74 + ny * c],
+  ]
+  let c = 0
+  if (dist < len) {
+    let lo = 0
+    let hi = len
+    for (let i = 0; i < 11; i++) {
+      c = (lo + hi) / 2
+      const [b1, c1] = ctrl(c)
+      if (curveLength(a, b1, c1, d) < len) lo = c
+      else hi = c
+    }
   }
-  const thin = Math.min(1.08, Math.max(0.62, Math.sqrt(len / Math.max(dist, len * 0.86))))
-  return { ...splitCubic(a, b, c, d), thin, angle: (Math.atan2(d[1] - c[1], d[0] - c[0]) * 180) / Math.PI }
+  const [b, cc] = ctrl(c * side)
+  const thin = clamp(Math.sqrt(len / Math.max(dist, len)), 0.72, 1)
+  return { a, b, c: cc, d, thin }
+}
+type Curve = ReturnType<typeof limb>
+const curvePath = (l: Curve) => `M${f(l.a)}C${f(l.b)} ${f(l.c)} ${f(l.d)}`
+/** The hand mostly points away from the shoulder, and turns a little with the end of the curve. */
+function curveAngle(l: Curve) {
+  const straight = Math.atan2(l.d[1] - l.a[1], l.d[0] - l.a[0])
+  const end = Math.atan2(l.d[1] - l.c[1], l.d[0] - l.c[0])
+  const diff = Math.atan2(Math.sin(end - straight), Math.cos(end - straight))
+  return ((straight + diff * 0.35) * 180) / Math.PI
 }
 
-/** Hand drawings point right, with the wrist at (0, 0). Each has lines for fingers and one palm. */
-export const HANDS: Record<HandShape, { fingers: string; palm: string; lines: string }> = {
-  open: { fingers: 'M13 -6L23 -11M15 0L27 0M13 6L23 10M6 -8L7 -18', palm: 'M-3 0C-3 -10 5 -12 11 -11C19 -10 21 -5 21 0C21 6 18 11 10 11C3 11 -3 9 -3 0Z', lines: '' },
-  fist: { fingers: 'M7 -8L15 -10', palm: 'M-3 0C-4 -11 4 -14 12 -13C21 -12 24 -6 24 0C24 8 20 13 11 13C3 13 -3 9 -3 0Z', lines: 'M17 -7Q21 -6 21 -3M17 0Q22 0 22 3M15 7Q19 7 20 9' },
-  grip: { fingers: 'M9 -9Q17 -17 24 -10M13 7Q22 9 25 1', palm: 'M-3 0C-3 -10 4 -12 10 -11C17 -10 19 -5 19 0C19 6 17 11 10 11C3 11 -3 9 -3 0Z', lines: '' },
-  point: { fingers: 'M14 -5L31 -6M6 -8L10 -16', palm: 'M-3 0C-3 -10 5 -12 11 -11C19 -10 21 -5 21 0C21 7 18 12 10 12C3 12 -3 9 -3 0Z', lines: 'M14 2Q19 2 19 5M13 7Q17 8 17 10' },
-  thumb: { fingers: 'M7 -7L6 -22', palm: 'M-3 0C-4 -11 4 -13 12 -12C21 -11 24 -6 24 0C24 8 20 13 11 13C3 13 -3 9 -3 0Z', lines: 'M17 -6Q21 -5 21 -2M17 1Q22 1 22 4M15 8Q19 8 20 10' },
+/** The glove points right, with the wrist at (0, 0). Fingers curl in smoothly, so a hand never snaps shut. */
+export const PALM = 'M-2 0C-2 -7 3 -10.500 9 -10.500C15 -10.500 19.500 -6 19.500 0C19.500 6 15 10.500 9 10.500C3 10.500 -2 7 -2 0Z'
+function fingers(curl: number, point: number, thumb: number) {
+  let d = ''
+  for (const deg of [-36, 0, 36]) {
+    const a = (deg * Math.PI) / 180
+    const c = deg === 0 ? lerp(curl, 0, point) : Math.max(curl, point)
+    const from = 8
+    const to = from + lerp(8.5, 2, c) + (deg === 0 ? point * 9 + 1 : 0)
+    d += `M${r1(9 + Math.cos(a) * from)} ${r1(Math.sin(a) * from)}L${r1(9 + Math.cos(a) * to)} ${r1(Math.sin(a) * to)}`
+  }
+  if (Math.abs(thumb) > 0.04) {
+    const s = Math.sign(thumb)
+    d += `M7 ${r1(-s * 6)}L${r1(5)} ${r1(-s * (6 + Math.abs(thumb) * 15))}`
+  }
+  return d
 }
 
 /** A ruffled chip. Each bite is a round piece taken out of the right side. */
@@ -208,21 +267,22 @@ export const CHIP_SHAPES = [
   ruffled([]),
   ruffled([{ x: 20, y: -6, r: 9 }, { x: 20, y: 7, r: 9 }]),
   ruffled([{ x: 14, y: -8, r: 11 }, { x: 13, y: 7, r: 11 }, { x: 22, y: 0, r: 12 }]),
+  ruffled([{ x: 6, y: -9, r: 12 }, { x: 5, y: 8, r: 12 }, { x: 14, y: 0, r: 13 }]),
 ]
-export const CHIP_RIDGES = 'M-12 -7L-8 9M-5 -11L-1 12M3 -11L6 10'
+export const CHIP_RIDGES = ['M-12 -7L-8 9M-5 -11L-1 12M3 -11L6 10', 'M-12 -7L-8 9M-5 -11L-1 12', 'M-12 -7L-8 9M-5 -11L-2 11', 'M-12 -7L-8 9']
 
-const EYE = { x: 18, y: -76, rx: 14.5, ry: 18 }
-export function eyelid(x: number, lid: number, low: number) {
-  const { y, rx, ry } = EYE
+export const EYES = { x: 15.5, y: -71, rx: 13.5, ry: 17 }
+function eyelid(x: number, lid: number, low: number) {
+  const { y, rx, ry } = EYES
   const w = rx + 3
   const top = y - ry - 3
-  const happy = Math.max(0, Math.min(1, (low - 0.55) / 0.4))
+  const happy = clamp((low - 0.55) / 0.4)
   const cut = lerp(lerp(top, y + ry * 0.42, Math.min(1, lid)), y + ry * 0.35, happy)
   const sag = lerp(2, 5, lid)
   const bot = y + ry + 3
   const rise = lerp(bot, y - ry * 0.05, Math.min(1, low))
   // Fully closed: the lower lid comes up to meet the upper one, with the line between them.
-  const shut = Math.max(0, Math.min(1, (lid - 0.82) / 0.18)) * (1 - happy)
+  const shut = clamp((lid - 0.82) / 0.18) * (1 - happy)
   const under = shut > 0 ? `M${x - w} ${bot + 4}H${x + w}V${r1(lerp(bot, cut + 1.4, shut))}Q${x} ${r1(lerp(bot, cut + sag + 1.4, shut))} ${x - w} ${r1(lerp(bot, cut + 1.4, shut))}Z` : null
   return {
     upper: `M${x - w} ${top - 4}H${x + w}V${r1(cut)}Q${x} ${r1(cut + sag)} ${x - w} ${r1(cut)}Z`,
@@ -235,90 +295,124 @@ export function eyelid(x: number, lid: number, low: number) {
 function mouth(p: Pose) {
   const w = p.mW
   const x = p.mX
-  const y = -43 + p.mY
+  const y = MOUTH_Y + p.mY
   const cy = y - p.smile * 4
   const o = Math.max(0, p.mOpen)
   // The upper lip bows down with a smile and up with a frown or an "oh".
-  const top = y + p.smile * 7 - o * (p.smile > 0 ? 1 : 9)
-  const low = y + p.smile * 7 + o * 34
+  const top = y + p.smile * 6.5 - o * (p.smile > 0 ? 1 : 8)
+  const low = y + p.smile * 6.5 + o * 29
   const round = lerp(0.62, 0.95, Math.min(1, o))
   const d = `M${r1(x - w)} ${r1(cy)}Q${r1(x)} ${r1(top + (top - cy) * 0.6)} ${r1(x + w)} ${r1(cy)}C${r1(x + w * round)} ${r1(low)} ${r1(x - w * round)} ${r1(low)} ${r1(x - w)} ${r1(cy)}Z`
   const depth = Math.max(0, (low - top) * 0.72)
-  return { d, tongue: `translate(${r1(x)} ${r1(top + depth + 5 - p.tongue * 5)}) scale(${(w / 18).toFixed(2)} ${Math.max(0.2, Math.min(1.2, o)).toFixed(2)})`, teeth: `M${r1(x - w)} ${r1(cy - 6)}H${r1(x + w)}V${r1(top + 1 + o * 2)}Q${r1(x)} ${r1(top + 4 + o * 3)} ${r1(x - w)} ${r1(top + 1 + o * 2)}Z`, teethOn: o > 0.3 && p.smile > 0.2 ? 1 : 0, lineOnly: o < 0.05 }
+  const teeth = clamp((o - 0.22) / 0.2) * clamp((p.smile - 0.1) / 0.3)
+  return {
+    d,
+    tongue: `translate(${r1(x)} ${r1(top + depth + 5 - p.tongue * 5)}) scale(${(w / 18).toFixed(2)} ${clamp(o, 0.2, 1.2).toFixed(2)})`,
+    // Teeth slide down from behind the lip, so they never pop in.
+    teeth: `M${r1(x - w)} ${r1(cy - 8)}H${r1(x + w)}V${r1(top - 3 + teeth * (4 + o * 2))}Q${r1(x)} ${r1(top - 2 + teeth * (7 + o * 3))} ${r1(x - w)} ${r1(top - 3 + teeth * (4 + o * 2))}Z`,
+  }
 }
+
+export interface Arm {
+  /** Where the wrist is, on the ground's space. */
+  hand: Pt
+  /** Where a held thing sits. */
+  grip: Pt
+  /** Which way the hand points, in degrees. */
+  angle: number
+  d: string
+  thin: number
+}
+/** Works out both arms. Scenes use this to put things exactly in his hands. */
+export function arms(p: Pose): { L: Arm; R: Arm } {
+  const m = bagMatrix(p)
+  const one = (s: 'L' | 'R'): Arm => {
+    const k = s === 'L' ? -1 : 1
+    const shoulder = m.at([k * SHOULDER[0], SHOULDER[1]])
+    // A hand never sits right on the shoulder. Close in, it is nudged out, so it swings around instead of folding up.
+    const far = Math.hypot(p[`h${s}x`] - k * SHOULDER[0], p[`h${s}y`] - SHOULDER[1]) || 0.001
+    const push = (far ** 6 + NEAR ** 6) ** (1 / 6) / far
+    const hand = m.at([k * SHOULDER[0] + (p[`h${s}x`] - k * SHOULDER[0]) * push, SHOULDER[1] + (p[`h${s}y`] - SHOULDER[1]) * push])
+    // Out to the side and a little down, turned with the body.
+    const a = (p.rot * Math.PI) / 180
+    const ox = k * 0.91
+    const oy = 0.41
+    const out: Pt = [ox * Math.cos(a) - oy * Math.sin(a), ox * Math.sin(a) + oy * Math.cos(a)]
+    const l = limb(shoulder, hand, ARM, out, p[`b${s}`])
+    // Reaching into his own top: the arm goes up the outside, over the rim, and down inside.
+    const deep = p[`z${s}`] === 'in' ? clamp((p[`h${s}y`] + 140) / 32) : 0
+    if (deep > 0) {
+      const b = m.at([k * 80, -112])
+      const c = m.at([k * 30, -168])
+      l.b = [lerp(l.b[0], b[0], deep), lerp(l.b[1], b[1], deep)]
+      l.c = [lerp(l.c[0], c[0], deep), lerp(l.c[1], c[1], deep)]
+      l.thin = lerp(l.thin, 0.8, deep)
+    }
+    const angle = curveAngle(l) + p[`h${s}r`]
+    const t = (angle * Math.PI) / 180
+    return { hand, grip: [hand[0] + Math.cos(t) * GRIP, hand[1] + Math.sin(t) * GRIP], angle, d: curvePath(l), thin: l.thin }
+  }
+  return { L: one('L'), R: one('R') }
+}
+/** The middle of his mouth, on the ground's space. */
+export const mouthAt = (p: Pose): Pt => bagMatrix(p).at([p.mX, MOUTH_Y + p.mY + 6 + Math.max(0, p.mOpen) * 10])
 
 export type Attrs = Record<string, string | number>
 export type Frame = Record<string, Attrs>
-/** How far each part trails behind the body. Worked out from the pose a moment ago. */
-export interface Drag {
-  hand: Pt
-  arm: Pt
-}
-const NONE: Drag = { hand: [0, 0], arm: [0, 0] }
 
-export function frame(p: Pose, drag: Drag = NONE): Frame {
+/**
+ * `past` is the pose a moment ago. The chips sticking out of his top lag behind it a little,
+ * which makes them bounce when he moves.
+ */
+export function frame(p: Pose, past: Pose = p): Frame {
   const m = bagMatrix(p)
   const b = bag(p)
   const out: Frame = {}
   const height = Math.max(0, -p.y)
-  out.shadow = { transform: `translate(${r1(p.x)} 7) scale(${(1 - Math.min(0.55, height / 160)).toFixed(2)} 1)`, opacity: r1(Math.max(0.25, 1 - height / 120)) }
+  out.shadow = { transform: `translate(${r1(p.x)} 5) scale(${(1 - Math.min(0.5, height / 170)).toFixed(2)} 1)` }
   out.bagBack = { transform: m.css }
   out.bagFront = { transform: m.css }
   out.inside = { d: b.inside }
-  out.innerChips = { opacity: p.open > 0.12 ? 1 : 0, transform: `translate(0 ${r1(16 - Math.min(1, p.open) * 16)})` }
   out.body = { d: b.body }
   out.bodyClip = { d: b.body }
-  out.seal = { d: b.seal }
+  out.band = { d: b.band }
+  const lagX = clamp((past.x - p.x) * 0.9 + (past.rot - p.rot) * 1.3 + (past.skew - p.skew) * 1.2, -9, 9)
+  const lagY = clamp((past.y - p.y) * 0.8 - (past.sq - p.sq) * 60, -8, 8)
+  out.tuft = { transform: `${m.css} translate(${r1(lagX * 0.5)} ${r1(lagY)}) rotate(${r1(lagX * 1.5)} 0 ${-BAG_H})` }
 
+  const arm = arms(p)
   for (const s of ['L', 'R'] as const) {
     const k = s === 'L' ? -1 : 1
-    const shoulder = m.at([k * 51, -60])
-    const h0 = m.at([p[`h${s}x`], p[`h${s}y`]])
-    const hand: Pt = [h0[0] + drag.hand[0], h0[1] + drag.hand[1]]
-    // Reaching into the bag: the arm goes out, up over the rim, and down inside.
-    const over = p[`z${s}`] === 'in' ? { k: Math.max(0, Math.min(1, (p[`h${s}y`] + 166) / 60)), b: m.at([k * 116, -92]), c: m.at([k * 20, -222]) } : undefined
-    const a = limb(shoulder, hand, ARM, p[`h${s}b`], k, drag.arm, over)
-    out[`armU${s}`] = out[`armUo${s}`] = { d: a.upper }
-    out[`armD${s}`] = out[`armDo${s}`] = { d: a.lower }
-    out[`armW${s}`] = { strokeWidth: r1(12 * a.thin) }
-    out[`armWo${s}`] = { strokeWidth: r1(12 * a.thin + 6) }
-    // Hands mirror so the thumb stays on the upper side.
-    const flip = Math.abs(a.angle) > 90 ? -1 : 1
-    out[`hand${s}`] = { transform: `translate(${r1(hand[0])} ${r1(hand[1])}) rotate(${r1(a.angle + p[`h${s}r`])}) scale(1 ${flip})` }
-    const shape = HANDS[p[`hand${s}`]]
-    out[`fingersO${s}`] = out[`fingers${s}`] = { d: shape.fingers }
-    out[`palm${s}`] = { d: shape.palm }
-    out[`lines${s}`] = { d: shape.lines || 'M0 0' }
-    const size = p[`c${s}`]
-    out[`held${s}`] = { opacity: size > 0.05 ? 1 : 0, transform: `translate(37 -5) rotate(-15) scale(${(size * 1.15).toFixed(2)})` }
-    out[`heldShape${s}`] = { d: CHIP_SHAPES[Math.min(2, Math.round(p.bite))]! }
+    const a = arm[s]
+    out[`arm${s}`] = { d: a.d, strokeWidth: r1(9 * a.thin) }
+    out[`armO${s}`] = { d: a.d, strokeWidth: r1(9 * a.thin + 6) }
+    out[`hand${s}`] = { transform: `translate(${f(a.hand)}) rotate(${r1(a.angle)})` }
+    const fd = fingers(clamp(p[`g${s}`]), clamp(p[`p${s}`]), p[`t${s}`])
+    out[`fingers${s}`] = { d: fd }
+    out[`fingersO${s}`] = { d: fd }
 
-    const hip = m.at([k * 22, -6])
-    const foot: Pt = [p[`f${s}x`], p[`f${s}y`] - 11]
-    const l = limb(hip, foot, LEG, p[`k${s}`], k, [0, 0])
-    out[`legU${s}`] = out[`legUo${s}`] = { d: l.upper }
-    out[`legD${s}`] = out[`legDo${s}`] = { d: l.lower }
-    out[`legW${s}`] = { strokeWidth: r1(13 * l.thin) }
-    out[`legWo${s}`] = { strokeWidth: r1(13 * l.thin + 6) }
-    out[`shoe${s}`] = { transform: `translate(${r1(foot[0])} ${r1(foot[1])}) rotate(${r1(p[`f${s}r`])}) scale(${k} 1)` }
+    const hip = m.at([k * 19, -3])
+    const foot: Pt = [p[`f${s}x`], p[`f${s}y`] - 9]
+    const l = limb(hip, foot, LEG, [k, -0.15], 1)
+    out[`leg${s}`] = { d: curvePath(l), strokeWidth: r1(10 * l.thin) }
+    out[`legO${s}`] = { d: curvePath(l), strokeWidth: r1(10 * l.thin + 6) }
+    out[`shoe${s}`] = { transform: `translate(${f(foot)}) rotate(${r1(p[`f${s}r`])}) scale(${(k * (1 - Math.abs(p.turn)) + p.turn).toFixed(2)} 1)` }
 
-    const e = eyelid(k * EYE.x, p[`lid${s}`], p.low)
+    const e = eyelid(k * EYES.x, p[`lid${s}`], p.low)
     out[`lidU${s}`] = { d: e.upper }
-    out[`lidUe${s}`] = { d: e.upperEdge, opacity: p[`lid${s}`] > 0.02 && p.low < 0.75 ? 1 : 0 }
+    out[`lidUe${s}`] = { d: e.upperEdge }
     out[`lidD${s}`] = { d: e.lower }
-    out[`lidDe${s}`] = { d: e.lowerEdge, opacity: p.low > 0.05 ? 1 : 0 }
-    out[`eyeLine${s}`] = { opacity: p.low > 0.9 || p[`lid${s}`] > 0.97 ? 0.45 : 1 }
-    out[`pupil${s}`] = { transform: `translate(${r1(k * EYE.x - k * 1.5 + p.lookX * 5.5)} ${r1(EYE.y + 1 + p.lookY * 7)}) scale(${p.pupil.toFixed(2)})` }
-    out[`brow${s}`] = { transform: `translate(${k * EYE.x} ${r1(EYE.y - 25 - p.browY * 6)}) rotate(${r1(k * p[`brow${s}`])})` }
+    out[`lidDe${s}`] = { d: e.lowerEdge }
+    out[`pupil${s}`] = { transform: `translate(${r1(k * EYES.x - k * 1.5 + p.lookX * 5.2)} ${r1(EYES.y + 1 + p.lookY * 6.5)}) scale(${p.pupil.toFixed(2)})` }
+    out[`brow${s}`] = { transform: `translate(${k * EYES.x} ${r1(EYES.y - 23 - p.browY * 5)}) rotate(${r1(k * p[`brow${s}`])})` }
   }
   const mo = mouth(p)
   out.mouth = { d: mo.d }
   out.mouthClip = { d: mo.d }
-  out.tongue = { transform: mo.tongue, opacity: mo.lineOnly ? 0 : 1 }
-  out.teeth = { d: mo.teeth, opacity: mo.teethOn }
+  out.tongue = { transform: mo.tongue }
+  out.teeth = { d: mo.teeth }
   const cheek = (0.55 + p.blush * 0.5).toFixed(2)
-  out.blushL = { transform: `translate(-37 -51) scale(${cheek})` }
-  out.blushR = { transform: `translate(37 -51) scale(${cheek})` }
+  out.blushL = { transform: `translate(-35 -49) scale(${cheek})` }
+  out.blushR = { transform: `translate(35 -49) scale(${cheek})` }
   return out
 }
-export const EYES = EYE

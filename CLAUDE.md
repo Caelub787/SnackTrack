@@ -42,7 +42,7 @@ Tests need `TEST_DATABASE_URL` (default `postgres://postgres@localhost:5544/snac
   - `points.ts`, `barcode.ts`, `allergens.ts`, `goals.ts`, `dates.ts`, `produce.ts`
 - `server/` `app.ts` builds the API. `lib/access.ts` is the only place that decides who can see a person. `food/lookup.ts` has the lookup order.
 - `web/src/` the React app. `motion.ts` holds every spring and timing. `chip/` holds the mascot. `offline.ts` holds the queue for entries made offline.
-- `scripts/` importer, seed, migrate, icons. `tests/tools/gallery.mjs` builds one page with every Chip animation.
+- `scripts/` importer, seed, migrate, icons. `tests/tools/gallery.mjs` builds one page with every Chip animation. `tests/tools/chip-check.ts` finds jumps in his animations, run it after changing a scene. `tests/tools/chip-sheet.tsx` makes still pictures of any scene.
 
 ## Database design
 

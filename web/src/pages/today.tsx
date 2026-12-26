@@ -661,12 +661,11 @@ function PullChip({ pull }: { pull: number }): ReactNode {
               size={90}
               tappable={false}
               tweak={(p) => {
-                p.hRx = 62 + pull * 0.35
-                p.hRy = -70 + pull * 1.1
-                p.hRb = 0.75 - pull * 0.005
-                p.handR = 'grip'
+                p.hRx = 70 + pull * 0.1
+                p.hRy = -40 + pull * 0.2
+                p.gR = 0.8
                 p.sq = -pull * 0.0012
-                p.lookX = 0.6
+                p.lookX = 0.5
                 p.lookY = 0.8
               }}
             />
