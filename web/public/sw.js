@@ -1,5 +1,5 @@
 /* Keeps the app itself on the phone. Food and diary data never go in here. */
-const SHELL = 'shell-v1'
+const SHELL = 'shell-v2'
 const STATIC = ['/', '/manifest.webmanifest', '/favicon.svg', '/icon-192.png']
 
 self.addEventListener('install', (e) => {
@@ -36,6 +36,8 @@ async function refresh() {
   const files = await list.json()
   const have = new Set((await c.keys()).map((r) => new URL(r.url).pathname))
   await c.addAll(files.filter((f) => !have.has(f)))
+  // The logo and icons keep their names when they change, so they are fetched again with each new version.
+  await c.addAll(STATIC.filter((u) => u !== '/').map((u) => new Request(u, { cache: 'reload' })))
   await c.put('/', page)
   // The files of the version that is open now are kept until the next change.
   const keep = new Set([...STATIC, ...files, ...(old?.match(/\/assets\/[\w.-]+/g) ?? [])])

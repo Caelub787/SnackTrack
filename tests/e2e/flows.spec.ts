@@ -196,6 +196,11 @@ test('a photo can be added, is shown in search, and can be removed', async ({ pa
   expect(await img.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0 && i.naturalWidth <= 480)).toBe(true)
   await page.goto('/search?q=lemonade')
   await expect(page.locator('[data-food]').filter({ hasText: 'Test Lemonade' }).locator('img')).toBeVisible()
+  // The diary shows it too.
+  await page.goto('/food/usda:00049000006346')
+  await Promise.all([page.waitForResponse((r) => r.url().endsWith('/entries') && r.ok()), page.getByRole('button', { name: /^Add to (Breakfast|Lunch|Dinner|Snacks)/ }).click()])
+  await page.goto('/')
+  await expect(page.locator('[data-entry]').filter({ hasText: 'Test Lemonade' }).locator('img')).toBeVisible()
   await page.goto('/food/usda:00049000006346')
   await page.locator('[data-photo="user"]').click()
   await page.getByRole('button', { name: 'Remove the photo' }).click()

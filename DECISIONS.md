@@ -60,3 +60,6 @@ Small choices made while building, and why.
 41. Search asks Open Food Facts for the photos of a whole result list in one request, at most 4 times a minute. A failed request is not saved, so it is asked again later.
 42. Water takes any amount. The last size someone typed stays as a button.
 43. The look is lighter: thin edges, flat buttons, and the round display font is only used for the app name.
+44. The opening screen is always dark purple, the same as the home screen icon, so launching looks like one thing in light and dark mode. The page draws it with CSS before any script loads, then the app takes it over with the live Chip and it lifts away when the server answers.
+45. The logo in the app is built into the app's files (`web/src/chip/logo.svg`), so a phone can never show an old saved copy. The service worker also fetches the icons again with each new version.
+46. Diary entries show the food's photo. The day lookup finds them by ref, and a private food's photo is only given to its owner.

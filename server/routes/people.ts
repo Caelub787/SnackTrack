@@ -9,6 +9,7 @@ import { calcPoints } from '../../shared/points.ts'
 import type { Day, Entry, Progress } from '../../shared/types.ts'
 import { db, schema as s } from '../db/index.ts'
 import { getAccess, loadGoals, requireFamily, requireLog, requireManage, toPerson, viewGoals } from '../lib/access.ts'
+import { photosForRefs } from '../food/photos.ts'
 import { requireUser } from '../lib/auth.ts'
 import { badRequest, forbidden, HttpError, notFound } from '../lib/errors.ts'
 import { amount, day, foodCore, goalsInput, meal, nutrients, optTxt, parse, ref, settingsInput, txt, uuid, zone } from '../lib/validate.ts'
@@ -161,12 +162,13 @@ export async function peopleRoutes(app: FastifyInstance) {
     ])
     const v = viewGoals(g, person, access)
     const budget = v.goals.dailyPoints
+    const photos = await photosForRefs(rows.map((r) => r.ref), u.id)
     return {
       person: { id: person.id, name: person.name, color: person.color },
       date: p.date,
       today: todayIn(person.timeZone),
       access,
-      entries: rows.map(toEntry),
+      entries: rows.map((r) => ({ ...toEntry(r), photo: (r.ref && photos.get(r.ref)) || null })),
       waterMl: Math.max(0, water[0]!.ml),
       note: note[0]?.text ?? null,
       weightKg: weight[0]?.kg ?? null,

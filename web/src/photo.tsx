@@ -17,10 +17,14 @@ function setLater(id: string, p: FoodPhoto | null) {
   watchers.forEach((w) => w())
 }
 const watch = (w: () => void) => (watchers.add(w), () => void watchers.delete(w))
+/** What each food showed last, so a diary entry made a moment ago has its picture right away. */
+const byRef = new Map<string, FoodPhoto | null>()
 export function usePhoto(food: Food): FoodPhoto | null {
   useSyncExternalStore(watch, () => version)
   const id = idOf(food)
-  return later.has(id) ? later.get(id)! : (food.photo ?? null)
+  const photo = later.has(id) ? later.get(id)! : (food.photo ?? null)
+  byRef.set(food.ref, photo)
+  return photo
 }
 
 /** Asks Open Food Facts once for the pictures of the products on screen that have none yet. */
@@ -40,8 +44,13 @@ export function useFindPhotos(foods: Food[] | undefined) {
 /** Open Food Facts keeps a small copy next to each picture. */
 const small = (p: FoodPhoto) => (p.from === 'off' ? p.url.replace(/\.400\.jpg$/, '.200.jpg') : p.url)
 
-export function Thumb({ food, size = 46 }: { food: Food; size?: number }) {
-  const photo = usePhoto(food)
+export const Thumb = ({ food, size }: { food: Food; size?: number }) => <PhotoTile photo={usePhoto(food)} size={size} />
+/** The picture next to a diary entry. */
+export function EntryThumb({ photo, foodRef, size }: { photo?: FoodPhoto | null; foodRef: string | null; size?: number }) {
+  useSyncExternalStore(watch, () => version)
+  return <PhotoTile photo={photo ?? (foodRef ? byRef.get(foodRef) : null) ?? null} size={size} />
+}
+function PhotoTile({ photo, size = 46 }: { photo: FoodPhoto | null; size?: number }) {
   const [bad, setBad] = useState('')
   const show = photo && bad !== photo.url
   return (

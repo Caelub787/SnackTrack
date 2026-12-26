@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { clearAllLimits } from '../../server/lib/limits.ts'
 import { normalizeBarcode } from '../../shared/barcode.ts'
-import { type App, fakeServices, food, makeApp, newUpc, signUp } from '../helpers.ts'
+import { type App, entry, fakeServices, food, makeApp, newUpc, signUp } from '../helpers.ts'
 
 let app: App
 let fake: Awaited<ReturnType<typeof fakeServices>>
@@ -119,6 +119,24 @@ describe('photos from people', () => {
     await a.ok(a.put(`/api/foods/${r.food.ref}/photo`, { image: jpeg() }))
     expect((await a.ok(a.get(`/api/foods/${r.food.ref}`))).food.photo.from).toBe('user')
     expect((await a.ok(a.del(`/api/foods/${r.food.ref}/photo`))).photo.from).toBe('off')
+  })
+
+  it('shows the picture next to diary entries', async () => {
+    const c = await signUp(app)
+    const upc = newUpc()
+    fake.state.off = () => ({ json: { status: 'success', product: product(upc, { image_front_url: pic(upc) }) } })
+    const { food: f } = await c.ok(c.get(`/api/lookup/${upc}`))
+    const mine = await make(c, 'mine', null)
+    await c.ok(c.put(`/api/foods/${mine}/photo`, { image: jpeg() }))
+    const other = await signUp(app)
+    const date = '2026-12-21'
+    await c.ok(c.post(`/api/people/${c.personId}/entries`, { entries: [entry({ date, ref: f.ref }), entry({ date, ref: mine }), entry({ date })] }))
+    const day = await c.ok(c.get(`/api/people/${c.personId}/day/${date}`))
+    expect(day.entries.map((e: any) => e.photo?.from ?? null)).toEqual(['off', 'user', null])
+    // Someone else who logged the same private ref never gets its picture.
+    await other.ok(other.post(`/api/people/${other.personId}/entries`, { entries: [entry({ date, ref: mine })] }))
+    const theirs = await other.ok(other.get(`/api/people/${other.personId}/day/${date}`))
+    expect(theirs.entries[0].photo).toBeNull()
   })
 
   it('stops after too many photos in an hour', async () => {

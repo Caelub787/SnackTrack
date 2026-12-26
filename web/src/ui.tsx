@@ -5,6 +5,7 @@ import { formatNumber } from '@shared/nutrition.ts'
 import { ApiError, errorText } from './api.ts'
 import { Chip } from './chip/Chip.tsx'
 import { LOADING_SCENES, type SceneName } from './chip/scenes.ts'
+import { SPLASH_WAKE } from './chip/splash.ts'
 import { useFun } from './fun.ts'
 import { item, list, spring, time } from './motion.ts'
 import { buzz } from './sound.ts'
@@ -421,7 +422,7 @@ export function Toasts() {
 }
 
 /* ---------- loading, empty, and error ---------- */
-const JOKES = [
+export const JOKES = [
   'Shaking the crumbs to the bottom...',
   'Counting every chip. Twice.',
   'Asking the dip for directions...',
@@ -454,7 +455,14 @@ export function Loading({ small, text }: { small?: boolean; text?: string }) {
           <p aria-hidden="true" className="num text-[17px]">
             {text ?? JOKES[(start.current + Math.floor(ms / time.messageMs)) % JOKES.length]}
           </p>
-          {ms > 4500 && <p className="text-dim max-w-72 font-semibold">The server is waking up, this can take a minute.</p>}
+          {ms > 4500 && (
+            <>
+              <div className="bg-soft mt-1 h-2 w-48 overflow-hidden rounded-full">
+                <motion.i className="bg-brand block h-full origin-left rounded-full" initial={{ scaleX: 0 }} animate={{ scaleX: 0.95 }} transition={{ duration: 55, ease: [0.15, 0.7, 0.3, 1] }} />
+              </div>
+              <p className="text-dim max-w-72 font-semibold">{SPLASH_WAKE}</p>
+            </>
+          )}
         </motion.div>
       )}
     </div>

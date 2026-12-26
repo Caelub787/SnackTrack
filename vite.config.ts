@@ -5,7 +5,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { defineConfig, type Plugin } from 'vite'
 import { ChipSvg } from './web/src/chip/ChipSvg.tsx'
-import { SPLASH_CSS, SPLASH_POSE } from './web/src/chip/splash.ts'
+import { SPLASH_CSS, SPLASH_POSE, splashHtml } from './web/src/chip/splash.ts'
 import { APP_NAME } from './shared/config.ts'
 
 /** Draws the first loading scene into the page, so Chip moves before any of our code has loaded. */
@@ -18,7 +18,7 @@ const splash = (): Plugin => ({
     html
       .replaceAll('%APP%', APP_NAME)
       .replace('<!--splash-style-->', `<style>${SPLASH_CSS}</style>`)
-      .replace('<!--splash-->', renderToStaticMarkup(createElement(ChipSvg, { pose: SPLASH_POSE, props: {}, id: 'splash' }))),
+      .replace('<!--splash-->', splashHtml(APP_NAME, renderToStaticMarkup(createElement(ChipSvg, { pose: SPLASH_POSE, props: {}, id: 'splash' })))),
   },
 })
 

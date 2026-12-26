@@ -3,6 +3,8 @@ import { Component, lazy, type ReactNode, Suspense, useEffect, useLayoutEffect, 
 import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router'
 import { APP_NAME } from '@shared/config.ts'
 import { whenSignedOut } from './api.ts'
+import { Boot } from './boot.tsx'
+import logo from './chip/logo.svg'
 import { Chip } from './chip/Chip.tsx'
 import type { SceneName } from './chip/scenes.ts'
 import { applyLook, forget, qc, useActive, useMeQuery, useSettings, warmToday } from './data.ts'
@@ -59,6 +61,7 @@ class Catch extends Component<{ children: ReactNode; at: string }, { error: unkn
 export function App() {
   const fun = useFun()
   const s = useSettings()
+  const me = useMeQuery()
   useEffect(() => applyLook(s), [s])
   return (
     <MotionConfig reducedMotion={fun === 'full' ? 'never' : 'always'} transition={fun === 'off' ? { duration: 0 } : undefined}>
@@ -97,6 +100,7 @@ export function App() {
       </Routes>
       <Moments />
       <Toasts />
+      <AnimatePresence>{me.data === undefined && !me.error && <Boot key="boot" />}</AnimatePresence>
     </MotionConfig>
   )
 }
@@ -164,11 +168,8 @@ function Shell() {
           <ErrorState error={q.error} retry={() => void q.refetch()} />
         </main>
       )
-    return (
-      <main className="grid min-h-dvh place-items-center">
-        <Loading />
-      </main>
-    )
+    // The opening screen covers the page until we know who this is.
+    return null
   }
   if (me === null) return <Navigate to="/login" replace state={{ to: loc.pathname + loc.search }} />
   const active = TABS.find((t) => (t.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(t.to))) ?? (loc.pathname.startsWith('/person') ? TABS[3] : /^\/(food|add)/.test(loc.pathname) ? TABS[1] : undefined)
@@ -207,7 +208,7 @@ function Shell() {
 }
 
 function Logo({ size = 40 }: { size?: number }) {
-  return <img src="/favicon.svg" width={size} height={size} alt="" />
+  return <img src={logo} width={size} height={size} alt="" />
 }
 function PhoneTop({ me }: { me: Me }) {
   const p = useActive()

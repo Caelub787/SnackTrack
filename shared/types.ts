@@ -1,4 +1,4 @@
-import type { Amount, Food, FoodData, Nutrients } from './nutrition.ts'
+import type { Amount, Food, FoodData, FoodPhoto, Nutrients } from './nutrition.ts'
 import type { ActivityKey, GoalType, NutrientGoal, Sex } from './goals.ts'
 import type { Meal } from './config.ts'
 import type { WarningResult } from './allergens.ts'
@@ -87,6 +87,7 @@ export interface Entry {
   points: number | null
   pointsMode: 'auto' | 'manual' | 'zero'
   createdAt: string
+  photo?: FoodPhoto | null
   /** Set on the phone while the entry waits to be sent. */
   pending?: boolean
 }

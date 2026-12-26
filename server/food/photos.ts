@@ -70,3 +70,22 @@ export async function saveUserPhoto(key: string, image: Buffer, userId: string):
   return { url: userUrl(key, at), from: 'user' }
 }
 export const deleteUserPhoto = (key: string) => db.delete(s.userPhotos).where(eq(s.userPhotos.key, key))
+
+/** Pictures for diary entries, which only keep the food's ref. Someone else's private food never gets one. */
+export async function photosForRefs(refs: (string | null)[], userId: string): Promise<Map<string, FoodPhoto>> {
+  const list = [...new Set(refs.filter((r): r is string => !!r && !r.startsWith('recipe:')))]
+  if (!list.length) return new Map()
+  const ids = (kind: string) => list.filter((r) => r.startsWith(kind)).map((r) => r.slice(kind.length))
+  const [shared, mine] = await Promise.all([
+    ids('shared:').length ? db.select({ id: s.products.id, gtin: s.products.gtin }).from(s.products).where(inArray(s.products.id, ids('shared:'))) : [],
+    ids('mine:').length ? db.select({ id: s.privateFoods.id, gtin: s.privateFoods.gtin }).from(s.privateFoods).where(and(inArray(s.privateFoods.id, ids('mine:')), eq(s.privateFoods.userId, userId))) : [],
+  ])
+  const gtins = new Map<string, string | null>([...shared.map((r) => [`shared:${r.id}`, r.gtin] as const), ...mine.map((r) => [`mine:${r.id}`, r.gtin] as const)])
+  const foods = list.flatMap((ref): Pick<Food, 'ref' | 'source' | 'gtin'>[] => {
+    const [kind, key] = ref.split(':') as [Food['source'], string]
+    if (kind === 'usda' || kind === 'off') return [{ ref, source: kind, gtin: key.length === 14 ? key : null }]
+    return gtins.has(ref) ? [{ ref, source: kind, gtin: gtins.get(ref)! }] : []
+  })
+  const done = await withPhotos(foods as Food[])
+  return new Map(done.filter((f) => f.photo).map((f) => [f.ref, f.photo!]))
+}

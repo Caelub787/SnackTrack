@@ -38,18 +38,21 @@ const svg: string = await page.evaluate(() => {
   return el.outerHTML
 })
 writeFileSync(`${dir}favicon.svg`, svg + '\n')
+// The app's own copy. The build gives it a new name each time it changes, so a phone never shows an old one.
+writeFileSync('web/src/chip/logo.svg', svg + '\n')
 
 async function draw(file: string, w: number, h: number, share: number, bg?: string) {
   await page.setViewportSize({ width: w, height: h })
   await page.setContent(`<body style="margin:0;height:100vh;display:grid;place-items:center;background:${bg ?? 'transparent'}"><div style="width:${Math.min(w, h) * share}px;height:${Math.min(w, h) * share}px">${svg}</div></body>`)
   writeFileSync(dir + file, await page.screenshot({ omitBackground: !bg }))
 }
-const gold = 'radial-gradient(circle at 50% 40%,#ffd97a,#ffc23d)'
+// The same purple as the opening screen, so the icon and the first screen look like one thing.
+const purple = '#191026'
 await draw('favicon-32.png', 32, 32, 1)
-await draw('apple-touch-icon.png', 180, 180, 0.8, gold)
+await draw('apple-touch-icon.png', 180, 180, 0.8, purple)
 await draw('icon-192.png', 192, 192, 1)
 await draw('icon-512.png', 512, 512, 1)
-await draw('icon-maskable-512.png', 512, 512, 0.62, gold)
+await draw('icon-maskable-512.png', 512, 512, 0.62, purple)
 // The first picture an iPhone shows when the app opens from the home screen.
-for (const [w, h] of [[750, 1334], [1170, 2532], [1179, 2556], [1206, 2622], [1290, 2796], [1320, 2868]] as const) await draw(`splash-${w}x${h}.png`, w, h, 0.42, '#fff8ec')
+for (const [w, h] of [[750, 1334], [1170, 2532], [1179, 2556], [1206, 2622], [1290, 2796], [1320, 2868]] as const) await draw(`splash-${w}x${h}.png`, w, h, 0.42, purple)
 await browser.close()

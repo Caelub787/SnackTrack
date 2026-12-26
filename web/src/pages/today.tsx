@@ -10,6 +10,7 @@ import { Chip } from '../chip/Chip.tsx'
 import { addDays, addWater, mealName, MEALS, pointsOf, qc, queueEntries, setWho, target, todayIn, useActive, useDay, usePeople, useRefresh, useSettings, waterText } from '../data.ts'
 import { AmountPicker, MealPicker, MissingFields, NutritionLabel, PointsTag } from '../food.tsx'
 import { useFun } from '../fun.ts'
+import { EntryThumb } from '../photo.tsx'
 import { useKeys } from '../keys.ts'
 import { Icon } from '../icons.tsx'
 import { spring, time } from '../motion.ts'
@@ -542,6 +543,7 @@ function EntryRow({ entry: e, day, onEdit }: { entry: Entry; day: Day; onEdit: (
         className="relative touch-pan-y bg-card"
       >
         <button type="button" onClick={() => !moved.current && onEdit()} className="flex min-h-13 w-full items-center gap-3 px-4 py-2 text-left hover:bg-soft/60">
+          <EntryThumb photo={e.photo} foodRef={e.ref} size={40} />
           <span className="min-w-0 flex-1">
             <span className="line-clamp-2 font-bold break-words">{e.name}</span>
             <span className="text-dim block truncate text-[14px] font-semibold">{e.pending ? 'Waiting to send' : line}</span>
