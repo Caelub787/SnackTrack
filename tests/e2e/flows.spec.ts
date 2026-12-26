@@ -1,0 +1,240 @@
+import { CRACKERS, entries, expect, newCode, setFun, signUp, test } from './help.ts'
+import { upcSvg } from './barcode.ts'
+
+for (const fun of ['Full', 'Calm', 'Off'] as const)
+  test.describe(`Fun level ${fun}`, () => {
+    test('search, log, change, delete, and undo', async ({ page }) => {
+      await signUp(page)
+      await setFun(page, fun)
+      await page.goto('/search')
+      await page.getByPlaceholder(/./).first().fill('crackers')
+      await page.locator('[data-food]').filter({ hasText: 'Test Cheese Crackers' }).getByRole('link').click()
+      await expect(page.getByRole('heading', { name: 'Test Cheese Crackers' })).toBeVisible()
+      await expect(page.getByText('140 calories').first()).toBeVisible()
+      await expect(page.getByText('not listed').first()).toBeVisible()
+      await page.locator('[data-log]').click()
+      // Another tap right away has to work, even while Chip is catching the food.
+      await page.getByRole('button', { name: 'Add a cup of water' }).click({ timeout: 1500 })
+      await expect(entries(page)).toHaveCount(1)
+      await expect(page.getByText('8 fl oz of')).toBeVisible()
+
+      await entries(page).getByRole('button').first().click()
+      await page.getByRole('dialog').getByRole('button', { name: '2', exact: true }).click()
+      await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click()
+      await expect(entries(page)).toContainText('280 calories')
+
+      await entries(page).getByRole('button').first().click()
+      await page.getByRole('dialog').getByRole('button', { name: /Remove/ }).click()
+      await expect(entries(page)).toHaveCount(0)
+      await page.getByRole('button', { name: 'Undo' }).click()
+      await expect(entries(page)).toHaveCount(1)
+      await page.reload()
+      await expect(entries(page)).toHaveCount(1)
+      await expect(entries(page)).toContainText('280 calories')
+    })
+
+    test('scan by number takes 3 taps or less to log', async ({ page }) => {
+      await signUp(page)
+      await setFun(page, fun)
+      await page.goto('/scan')
+      await page.getByLabel('Type the numbers under the barcode').fill(CRACKERS)
+      await page.getByRole('button', { name: 'Find', exact: true }).click()
+      await page.locator('[data-log]').click()
+      await expect(entries(page)).toHaveCount(1)
+    })
+
+    test('an unknown barcode can be added, logged, and found again', async ({ page }) => {
+      const code = newCode()
+      await signUp(page)
+      await setFun(page, fun)
+      await page.goto('/scan')
+      await page.getByLabel('Type the numbers under the barcode').fill(code)
+      await page.getByRole('button', { name: 'Find', exact: true }).click()
+      await page.getByRole('link', { name: 'Add this product' }).click()
+      await expect(page.getByLabel('Barcode', { exact: true })).toHaveValue(code)
+      await page.getByLabel('Name', { exact: true }).fill('Corner Store Cookies')
+      await page.getByLabel('Calories', { exact: true }).fill('200')
+      await page.getByLabel('Saturated Fat in grams').fill('3')
+      await page.getByLabel('Total Sugars in grams').fill('14')
+      await page.getByLabel('Protein in grams').fill('2')
+      await page.getByRole('button', { name: /everyone/i }).click()
+      await expect(page.getByRole('heading', { name: 'Corner Store Cookies' })).toBeVisible()
+      await page.locator('[data-log]').click()
+      await expect(entries(page)).toHaveCount(1)
+      await page.goto('/scan')
+      await page.getByLabel('Type the numbers under the barcode').fill(code)
+      await page.getByRole('button', { name: 'Find', exact: true }).click()
+      await expect(page.getByRole('heading', { name: 'Corner Store Cookies' })).toBeVisible()
+    })
+
+    test('quick add, recipe, and meal', async ({ page }) => {
+      await signUp(page)
+      await setFun(page, fun)
+      await page.goto('/quick')
+      await page.getByLabel('Points').first().fill('6')
+      await page.getByRole('button', { name: /^Add to/ }).click()
+      await expect(entries(page)).toHaveCount(1)
+
+      for (const kind of ['Recipe', 'Meal']) {
+        await page.goto('/recipes/new')
+        await page.getByRole('radio', { name: kind }).click()
+        await page.getByLabel('Name', { exact: true }).fill(`Test ${kind}`)
+        for (const f of ['Crackers', 'Apples']) {
+          await page.getByRole('button', { name: 'Add a food' }).click()
+          await page.getByRole('dialog').getByPlaceholder(/./).fill(f)
+          await page.getByRole('dialog').locator('[data-food]').filter({ hasText: f }).getByRole('button').first().click()
+          await page.getByRole('button', { name: 'Done' }).click()
+          await expect(page.getByRole('dialog')).toHaveCount(0)
+        }
+        await page.getByRole('button', { name: 'Save', exact: true }).click()
+        await expect(page.getByRole('heading', { name: `Test ${kind}` })).toBeVisible()
+        await page.getByRole('button', { name: /^Add to/ }).click()
+        await expect(entries(page)).toHaveCount(kind === 'Recipe' ? 2 : 4)
+      }
+    })
+
+    test('family, invite, and join', async ({ page, browser }) => {
+      await signUp(page, 'Robin')
+      await setFun(page, fun)
+      await page.goto('/family')
+      await page.getByLabel('Family name').fill('The Snackers')
+      await page.getByRole('button', { name: 'Make it' }).click()
+      await page.getByRole('button', { name: 'Invite people' }).click()
+      await page.getByRole('button', { name: /Make an invite/ }).click()
+      const code = (await page.locator('[data-code]').innerText()).trim()
+
+      const two = await (await browser.newContext({ extraHTTPHeaders: { 'cf-connecting-ip': crypto.randomUUID() } })).newPage()
+      await signUp(two, 'Alex')
+      await two.goto(`/join/${code}`)
+      await expect(two.getByText('Before you join')).toBeVisible()
+      await two.getByRole('button', { name: /^Join/ }).click()
+      await expect(two.getByText('Robin', { exact: true }).first()).toBeVisible()
+      await two.getByText('Robin', { exact: true }).first().click()
+      await expect(two.getByRole('heading', { name: /Robin/ })).toBeVisible()
+      await two.context().close()
+
+      await page.reload()
+      await expect(page.getByText('Alex', { exact: true }).first()).toBeVisible()
+    })
+
+    test('goals and an allergy warning', async ({ page }) => {
+      await signUp(page)
+      await setFun(page, fun)
+      await page.goto('/goals')
+      await page.getByLabel('Daily points').fill('30')
+      await page.getByRole('button', { name: 'Milk' }).click()
+      await page.getByRole('button', { name: 'Save goals' }).click()
+      await expect(page.getByText('Goals saved.')).toBeVisible()
+      await page.goto(`/food/usda:00${CRACKERS}`)
+      await expect(page.getByText('Contains milk')).toBeVisible()
+      await page.goto('/')
+      await expect(page.getByText('of 30 points used')).toBeVisible()
+    })
+  })
+
+test('a photo of a barcode is read', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/about')
+  const png = await page.evaluate(async (svg) => {
+    const i = new Image()
+    i.src = `data:image/svg+xml,${encodeURIComponent(svg)}`
+    await i.decode()
+    const c = Object.assign(document.createElement('canvas'), { width: 600, height: 340 })
+    c.getContext('2d')!.drawImage(i, 0, 0)
+    return c.toDataURL('image/png').split(',')[1]!
+  }, upcSvg(CRACKERS))
+  await page.goto('/scan')
+  await page.locator('input[type=file]').setInputFiles({ name: 'b.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
+  await expect(page.getByRole('heading', { name: 'Test Cheese Crackers' })).toBeVisible()
+})
+
+test('a bad barcode is explained and an Open Food Facts product is credited', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/scan')
+  const box = page.getByLabel('Type the numbers under the barcode')
+  await box.fill('012345678906')
+  await page.getByRole('button', { name: 'Find', exact: true }).click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await box.fill('4006381333931')
+  await page.getByRole('button', { name: 'Find', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Test Cocoa Spread' })).toBeVisible()
+  await expect(page.getByText(/Open Food Facts/).first()).toBeVisible()
+})
+
+test('editing shows one serving and leaves old days alone', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/food/usda:00049000006346')
+  await page.locator('[data-log]').click()
+  await expect(entries(page)).toContainText('101 calories')
+  await page.goto('/food/usda:00049000006346/edit')
+  await expect(page.getByRole('radio', { name: '1 serving' })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByLabel('Calories', { exact: true })).toHaveValue('100.8')
+  await page.getByRole('radio', { name: '100 ml' }).click()
+  await expect(page.getByLabel('Calories', { exact: true })).toHaveValue('42')
+  await page.getByRole('radio', { name: '1 serving' }).click()
+  await page.getByLabel('Calories', { exact: true }).fill('120')
+  await page.getByRole('button', { name: /just|only/i }).click()
+  await expect(page.getByText('120 calories').first()).toBeVisible()
+  await page.goto('/')
+  await expect(entries(page)).toContainText('101 calories')
+})
+
+test('food added offline is kept and sent once', async ({ page, context }) => {
+  await signUp(page)
+  await page.goto(`/food/usda:00${CRACKERS}`)
+  await expect(page.locator('[data-log]')).toBeVisible()
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.reload()
+  await expect(page.locator('[data-log]')).toBeVisible()
+  await page.waitForTimeout(500) // time for the copy on the phone to be written
+  await context.setOffline(true)
+  await page.locator('[data-log]').click()
+  await expect(entries(page)).toHaveCount(1)
+  // The app opens again with no connection, and the food is still there.
+  await page.reload()
+  await expect(entries(page)).toHaveCount(1)
+  await context.setOffline(false)
+  await expect(page.getByText(/to send|waiting to be sent/).filter({ visible: true })).toHaveCount(0, { timeout: 20_000 })
+  await page.reload()
+  await expect(entries(page)).toHaveCount(1)
+})
+
+test('sending twice after a lost answer makes one entry', async ({ page }) => {
+  await signUp(page)
+  let lost = 0
+  await page.route('**/entries', async (r) => {
+    if (r.request().method() !== 'POST' || lost) return r.continue()
+    lost++
+    await r.fetch() // the server saved it
+    await r.abort('connectionreset') // but the phone never heard back
+  })
+  await page.goto(`/food/usda:00${CRACKERS}`)
+  await page.locator('[data-log]').click()
+  await expect(page.getByText(/to send|waiting to be sent/).filter({ visible: true })).toHaveCount(0, { timeout: 15_000 })
+  await page.reload()
+  await expect(entries(page)).toHaveCount(1)
+  expect(lost).toBe(1)
+})
+
+test('signed out people are sent to sign in, then back', async ({ page }) => {
+  const email = await signUp(page)
+  await page.goto('/settings')
+  await page.getByRole('button', { name: 'Sign out', exact: true }).first().click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click()
+  await expect(page).toHaveURL(/login/)
+  await page.goto('/goals')
+  await expect(page).toHaveURL(/login/)
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill('correct horse')
+  await page.getByRole('button', { name: /sign in|let/i }).click()
+  await expect(page).toHaveURL(/goals/)
+})
+
+test('every page opens without going wider than the screen', async ({ page }) => {
+  await signUp(page)
+  for (const path of ['/', '/search', '/scan', '/quick', '/add', `/food/usda:00${CRACKERS}`, '/recipes', '/recipes/new', '/family', '/progress', '/goals', '/settings', '/about', '/chip', '/nope']) {
+    await page.goto(path)
+    await expect(page.locator('h1, h2').first()).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0)
+  }
+})
