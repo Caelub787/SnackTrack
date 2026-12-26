@@ -60,6 +60,13 @@ You can skip this step for now. The app still works, but "I forgot my password" 
 
    This downloads about 210 MB and loads around 430,000 foods. It took about 5 minutes on a test computer. Sending it to Neon over the internet takes longer, so leave it running and keep the computer awake. If it stops, run it again. It never makes doubles and never touches your own data.
 
+**No computer?** GitHub can load the food for you, and you can skip the steps above.
+
+1. In your repository on GitHub, open **Settings**, then **Secrets and variables**, then **Actions**.
+2. Press **New repository secret**. Name it `DATABASE_URL` and paste your Neon connection string.
+3. Open the **Actions** tab, pick **Load the food list**, and press **Run workflow**.
+4. Wait for the green check mark. If it stops, run it again.
+
 In a hurry? `npm run import:usda -- --basic` loads only basic foods like fruit, meat, and rice. It is much quicker, and you can load the rest later.
 
 Want to try it before going online? Run `npm run dev` and open `http://localhost:5173`.

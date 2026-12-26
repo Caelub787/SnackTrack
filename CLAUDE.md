@@ -30,7 +30,7 @@ A free family food and points tracker. One Fastify service serves the API and th
 | `npm run db:generate` | Make a migration after changing `server/db/schema.ts` |
 | `npm run db:migrate` | Run migrations on `DATABASE_URL` |
 | `npm run db:seed` | Add a few basic USDA foods so search works before the import |
-| `npm run import:usda` | Load USDA data. Run from a computer, never on Render |
+| `npm run import:usda` | Load USDA data. Run from a computer or the `import-food.yml` GitHub workflow, never on Render |
 | `npm run admin:verify -- you@example.com` | Confirm an email without Brevo |
 
 Tests need `TEST_DATABASE_URL` (default `postgres://postgres@localhost:5544/snacktrack_test`) and `E2E_DATABASE_URL` (same server, `snacktrack_e2e`). They wipe those databases. `tests/e2e/server.ts` runs the real app with stand ins for outside services.
