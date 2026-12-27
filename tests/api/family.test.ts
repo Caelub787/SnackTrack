@@ -234,6 +234,18 @@ describe('goals keep people safe', () => {
     expect((await goals(c, { pregnant: false })).body.goals.stage).toBeNull()
     expect((await goals(c, { ...adult, birthDate: addDays(DAY, -365 * 16), dailyCalories: 2200 })).body.error).toBe('protected')
   })
+  it('saves ring colors by themselves, and only for people who manage the profile', async () => {
+    const c = await signUp(app)
+    const d = await signUp(app)
+    await makeFamily(c, d)
+    const url = `/api/people/${c.personId}/goal-colors`
+    await c.ok(c.put(url, { key: 'calories', color: 'purple' }))
+    await c.ok(c.put(url, { key: 'water', color: 'red' }))
+    expect((await goals(c, { dailyCalories: 2000 })).body.goals.goalColors).toEqual({ calories: 'purple', water: 'red' })
+    expect((await d.put(url, { key: 'calories', color: 'red' })).status).toBe(403)
+    expect((await c.put(url, { key: 'calories', color: 'url(x)' })).status).toBe(400)
+    expect((await c.put(url, { key: '__proto__', color: 'red' })).status).toBe(400)
+  })
   it('saves targets and ranges, and calories stay one number', async () => {
     const c = await signUp(app)
     const r = await goals(c, { nutrientGoals: [{ key: 'calories', kind: 'range', amount: 1800, to: 2200 }, { key: 'carbs', kind: 'range', amount: 100, to: 130 }, { key: 'fiber', kind: 'target', amount: 28 }] })

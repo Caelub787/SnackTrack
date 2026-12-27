@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, customType, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
 import type { Amount, FoodData, Nutrients } from '../../shared/nutrition.ts'
-import type { NutrientGoal, StageKey } from '../../shared/goals.ts'
+import type { GoalColors, NutrientGoal, StageKey } from '../../shared/goals.ts'
 import type { PersonSettings, RecipeItem } from '../../shared/types.ts'
 
 const id = () => uuid('id').primaryKey().defaultRandom()
@@ -90,6 +90,7 @@ export const goals = pgTable('goals', {
   weeklyExtraPoints: integer('weekly_extra_points').notNull().default(0),
   waterMl: integer('water_ml').notNull().default(2000),
   nutrientGoals: jsonb('nutrient_goals').$type<NutrientGoal[]>().notNull().default([]),
+  goalColors: jsonb('goal_colors').$type<GoalColors>().notNull().default({}),
   diet: text('diet').notNull().default('none'),
   allergens: text('allergens').array().notNull().default(sql`'{}'::text[]`),
   customIngredients: text('custom_ingredients').array().notNull().default(sql`'{}'::text[]`),

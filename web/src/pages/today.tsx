@@ -2,7 +2,7 @@ import { AnimatePresence, motion, useMotionValue, useTransform } from 'motion/re
 import { type ReactNode, type TouchEvent, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import type { Meal } from '@shared/config.ts'
-import { dayGoals, goalStatus } from '@shared/goals.ts'
+import { dayGoals, goalStatus, type RingKey } from '@shared/goals.ts'
 import { prettyDate } from '@shared/dates.ts'
 import { type Amount, describeAmount, type FoodData, formatNumber, formatNutrient, type NutrientKey, nutrientInfo, nutrientsFor, sumNutrients } from '@shared/nutrition.ts'
 import type { Day, Entry, PlanItem } from '@shared/types.ts'
@@ -18,7 +18,8 @@ import { spring, time } from '../motion.ts'
 import { unqueue } from '../offline.ts'
 import { buzz, pop } from '../sound.ts'
 import { addPlanned, PlanItemSheet, PlannedRow } from './plan.tsx'
-import { Alert, Avatar, Bar, Button, Card, cx, Empty, ErrorState, Field, H2, IconButton, Item, LinkButton, Loading, NumberInput, Page, partyOnce, Ring, Roll, Sheet, Stagger, toast } from '../ui.tsx'
+import { RingCenter, ringItems, Rings, RingTiles, standing, top } from '../rings.tsx'
+import { Alert, Avatar, Bar, Button, Card, cx, Empty, ErrorState, Field, H2, IconButton, Item, LinkButton, Loading, NumberInput, Page, partyOnce, Roll, Sheet, Stagger, toast } from '../ui.tsx'
 
 export function Today() {
   const p = useActive()
@@ -211,55 +212,53 @@ function DayBody({ day, mine, stale }: { day: Day; mine?: boolean; stale: unknow
 function Summary({ day, points, calories, unknown, missingCal }: { day: Day; points: number; calories: number; unknown: number; missingCal: number }) {
   const s = useSettings()
   const g = day.goals
+  const items = ringItems(day, s)
   // With only a calorie goal, that one takes the main spot.
-  const mainPoints = s.points && !(s.calories && g.dailyPoints === null && g.dailyCalories !== null)
-  const goal = mainPoints ? g.dailyPoints : g.dailyCalories
-  const used = mainPoints ? points : calories
-  const left = goal === null ? null : goal - used
+  const main = items.find((i) => i.key === 'points') ?? items.find((i) => i.key === 'calories')
+  const [tapped, setTapped] = useState<RingKey | null>(null)
+  const active = items.some((i) => i.key === tapped) ? tapped : null
+  const now = items.find((i) => i.key === active) ?? main
+  const mainPoints = main ? main.key === 'points' : s.points
   const word = mainPoints ? 'points' : 'calories'
   const planned = openPlan(day)
   const some = planned.some((i) => (mainPoints ? i.points : i.nutrients.calories) === null)
   const weekLeft = Math.max(0, g.weeklyExtraPoints - day.weekExtraUsed)
+  const at = now && now.value !== null ? goalStatus(now.goal, now.value) : null
+  const center = now ? standing(now) : { number: mainPoints ? points : calories, word }
+  const unit = now?.unit === 'cal' ? 'calories' : now?.unit
   return (
-    <Card tilt className="overflow-hidden">
+    <Card className="overflow-hidden">
       <div className="flex items-center gap-4">
-        <Ring value={goal ? used / goal : 0} color="var(--brand)" label={goal === null ? `${Math.round(used)} ${word} so far` : `${Math.round(used)} of ${goal} ${word}`}>
-          <div className="num text-[40px] leading-none">
-            <Roll value={left === null ? used : Math.max(0, left)} />
-          </div>
-          <div className="text-[14px] font-bold">{left === null ? `${word}` : `${word} left`}</div>
-        </Ring>
+        <Rings items={items} active={active}>
+          <RingCenter id={now?.key ?? 'none'} number={center.number} word={center.word} digits={now?.digits ?? 0} small={items.length > 2} />
+        </Rings>
         <div className="min-w-0 flex-1">
-          {left !== null && left < 0 ? (
-            <p className="num text-[18px]">
-              {formatNumber(-left, 0)} over, and that is okay
-            </p>
-          ) : (
-            <p className="num text-[18px]">{goal === null ? 'So far' : left === 0 ? 'Right on your goal' : used === 0 ? 'Fresh bag, fresh day' : 'Looking good'}</p>
-          )}
-          <p className="text-dim font-semibold">
-            {goal === null ? (g.goal === 'maintain' ? 'No daily goal set.' : 'Your goal still needs a daily number.') : `${formatNumber(used, 0)} of ${goal} ${word} used`}
-          </p>
-          {mainPoints && g.weeklyExtraPoints > 0 && <p className="text-dim font-semibold">{weekLeft} weekly extra left</p>}
-          {mainPoints && s.calories && (
+          <p className="num text-[18px]">{!now ? 'So far' : at && at.over > 0 ? `${formatNumber(at.over, now.digits)} over, and that is okay` : active ? now.label : !now.value ? 'Fresh bag, fresh day' : at && at.fill === 1 ? 'Right on your goal' : 'Looking good'}</p>
+          <p className="text-dim font-semibold">{!now ? (g.goal === 'maintain' ? 'No daily goal set.' : 'Your goal still needs a daily number.') : now.value === null ? 'No food today lists this.' : `${formatNumber(now.value, now.digits)} of ${formatNumber(top(now.goal), 1)} ${unit}${now.key === 'points' || now.key === 'calories' ? ' used' : ''}`}</p>
+          {!main && !active && mainPoints && s.calories && (
             <p className="mt-1 font-bold">
-              <Roll value={calories} />
-              {g.dailyCalories ? ` of ${g.dailyCalories}` : ''} calories
+              <Roll value={calories} /> calories
             </p>
           )}
+          {mainPoints && g.weeklyExtraPoints > 0 && <p className="text-dim font-semibold">{weekLeft} weekly extra left</p>}
           {planned.length > 0 && (
             <p className="text-dim font-semibold">
               {some && 'At least '}
               {formatNumber(planned.reduce((t, i) => t + ((mainPoints ? i.points : i.nutrients.calories) ?? 0), 0), 0)} more {word} planned
             </p>
           )}
-          {goal === null && day.access.manage && !day.protected && (
+          {!main && day.access.manage && !day.protected && (
             <LinkButton to="/goals" look="soft" small className="mt-2">
               {g.goal === 'maintain' ? 'Set a goal' : 'Finish my goal'}
             </LinkButton>
           )}
         </div>
       </div>
+      {items.length > 0 && (
+        <div className="mt-4">
+          <RingTiles items={items} active={active} onPick={(i) => setTapped(active === i.key ? null : i.key)} hint="Show it in the middle" />
+        </div>
+      )}
       {(unknown > 0 || missingCal > 0) && (
         <p className="mt-3 rounded-xl bg-chip-soft px-3 py-2 text-[14px] font-bold text-chip-text">
           {mainPoints && unknown > 0 ? `${unknown} ${unknown === 1 ? 'food has' : 'foods have'} no points yet. Tap it to fill in what is missing.` : `${missingCal} ${missingCal === 1 ? 'food does' : 'foods do'} not list calories, so this may be low.`}
@@ -274,6 +273,7 @@ function Nutrients({ day, total, missing }: { day: Day; total: ReturnType<typeof
   const [all, setAll] = useState(false)
   const s = useSettings()
   const goals = dayGoals(day.goals)
+  const colors = new Map(ringItems(day, s).map((i) => [i.key, i.color]))
   const keys = [...new Set([...goals.map((g) => g.key), ...MAIN])].filter((k) => k !== 'calories' || s.calories)
   return (
     <Card>
@@ -298,7 +298,7 @@ function Nutrients({ day, total, missing }: { day: Day; total: ReturnType<typeof
                   {g && <span className="text-dim">{` of ${g.amount}${{ min: '+', max: ' max', target: '', range: ` to ${g.to}` }[g.kind]}`}</span>}
                 </span>
               </div>
-              {g && at && <Bar value={at.fill} marks={at.marks} color={g.kind === 'max' ? '#ffc23d' : '#19c5ae'} />}
+              {g && at && <Bar value={at.fill} marks={at.marks} color={colors.get(k)} />}
               {at && (at.over > 0 || at.inRange) && <p className="text-dim text-[13px] font-semibold">{at.inRange ? 'In your range' : `${formatNumber(at.over, k === 'calories' ? 0 : 1)} ${k === 'calories' ? 'calories' : n.unit} over`}</p>}
               {missing[k] > 0 && v !== null && <p className="text-dim text-[13px]">{missing[k]} {missing[k] === 1 ? 'food did' : 'foods did'} not list this</p>}
             </li>

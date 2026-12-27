@@ -2,13 +2,14 @@ import { useQuery } from '@tanstack/react-query'
 import { type ReactNode, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ALLERGENS } from '@shared/allergens.ts'
-import { ACTIVITY, type ActivityKey, ageOn, caloriesGoal, DIABETIC_TEXT, DIET_GOALS, type DietKey, DIETS, DOCTOR_TEXT, GOAL_KINDS, isProtected, kgToLb, lbToKg, MEDICAL_TEXT, type NutrientGoal, STAGE_FLOOR, type StageKey, STAGES, suggestCalories } from '@shared/goals.ts'
+import { ACTIVITY, type ActivityKey, ageOn, caloriesGoal, DIABETIC_TEXT, DIET_GOALS, type DietKey, DIETS, DOCTOR_TEXT, GOAL_KINDS, isProtected, kgToLb, lbToKg, MEDICAL_TEXT, type NutrientGoal, STAGE_FLOOR, type StageKey, STAGES, suggestCalories, type RingColor, type RingKey } from '@shared/goals.ts'
 import { formatNumber, nutrientInfo, type NutrientKey, NUTRIENTS } from '@shared/nutrition.ts'
 import { suggestPointsBudget } from '@shared/points.ts'
 import type { Access, Goals } from '@shared/types.ts'
 import { errorText, get, put } from '../api.ts'
 import { Chip } from '../chip/Chip.tsx'
-import { todayIn, useActive, useRefresh, useSettings } from '../data.ts'
+import { todayIn, useActive, useDay, useRefresh, useSettings } from '../data.ts'
+import { ColorSheet, ringItems, Rings, RingTiles } from '../rings.tsx'
 import { Alert, Button, Card, CheckPill, Choice, cx, Field, H2, IconButton, Input, Load, Loading, NumberInput, Page, Select, toast, Toggle } from '../ui.tsx'
 
 interface Data {
@@ -40,6 +41,22 @@ function Form({ d }: { d: Data }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [custom, setCustom] = useState('')
+  // Today's progress for every goal, also for ones that are not saved yet.
+  const { data: day } = useDay(p.id, today)
+  const [paint, setPaint] = useState<RingKey | null>(null)
+  const items = day ? ringItems({ ...day, goals: isProtected(g, today) ? { ...g, dailyCalories: null, dailyPoints: null } : g }, s) : []
+  const pickColor = async (key: RingKey, color: RingColor) => {
+    const old = g.goalColors
+    setPaint(null)
+    set({ goalColors: { ...old, [key]: color } })
+    try {
+      await put(`/api/people/${p.id}/goal-colors`, { key, color })
+      await refresh('day')
+    } catch (e) {
+      set({ goalColors: old })
+      toast(errorText(e))
+    }
+  }
   const set = (x: Partial<Goals>) => setG((o) => ({ ...o, ...x }))
   const safe = isProtected(g, today)
   // Something typed under "Add a goal" counts when saving, even if Add was not tapped.
@@ -125,6 +142,19 @@ function Form({ d }: { d: Data }) {
             </Button>
           </Card>
         )}
+        {items.length > 0 && (
+          <Card className="grid gap-4">
+            <H2>Today so far</H2>
+            <p className="text-dim -mt-3 text-[15px] font-semibold">Tap a goal to change its color.</p>
+            <div className="grid place-items-center">
+              <Rings items={items} size={190}>
+                <Chip scene="proud" size={74} />
+              </Rings>
+            </div>
+            <RingTiles items={items} onPick={(i) => setPaint(i.key)} hint="Change the color" />
+          </Card>
+        )}
+        <ColorSheet item={items.find((i) => i.key === paint) ?? null} onClose={() => setPaint(null)} onPick={(c) => void pickColor(paint!, c)} />
         <Card className="grid gap-4">
           <H2>About {p.managed ? p.name : 'you'}</H2>
           <p className="text-dim -mt-3 text-[15px] font-semibold">Only you can see this part. It is used for the suggestions.</p>

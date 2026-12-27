@@ -1,0 +1,1 @@
+ALTER TABLE "goals" ADD COLUMN "goal_colors" jsonb DEFAULT '{}'::jsonb NOT NULL;

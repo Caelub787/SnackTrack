@@ -279,7 +279,7 @@ test('signed out people are sent to sign in, then back', async ({ page }) => {
 
 test('every page opens without going wider than the screen', async ({ page }) => {
   await signUp(page)
-  for (const path of ['/', '/search', '/scan', '/quick', '/add', `/food/usda:00${CRACKERS}`, '/recipes', '/recipes/new', '/plan', '/groceries', '/plate', '/family', '/progress', '/goals', '/settings', '/about', '/chip', '/nope']) {
+  for (const path of ['/', '/log', '/search', '/scan', '/quick', '/add', `/food/usda:00${CRACKERS}`, '/recipes', '/recipes/new', '/plan', '/groceries', '/plate', '/family', '/progress', '/goals', '/settings', '/about', '/chip', '/nope']) {
     await page.goto(path)
     await expect(page.locator('h1, h2').first()).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0)
@@ -567,7 +567,7 @@ test('goals can be set while pregnant, with the extra calories added', async ({ 
   expect(Number(calories)).toBeGreaterThan(2000)
   await page.goto('/')
   await expect(page.getByText(`0 of ${points} points used`)).toBeVisible()
-  await expect(page.getByText(`0 of ${calories} calories`)).toBeVisible()
+  await expect(page.locator('[data-ring="calories"]')).toContainText(`of ${calories} cal`)
   // Her own lower number is saved too, with a note.
   await page.goto('/goals')
   await page.getByLabel('Daily calories').fill('1600')
@@ -585,7 +585,7 @@ test('a calorie goal typed at the bottom shows on the home page without tapping 
   await expect(page.getByText('Goals saved.')).toBeVisible()
   await expect(page.getByLabel('Daily calories')).toHaveValue('2000')
   await page.goto('/')
-  await expect(page.getByText('0 of 2000 calories')).toBeVisible()
+  await expect(page.locator('[data-ring="calories"]')).toContainText('0 of 2000 cal')
   await expect(page.getByText('No daily goal set')).toHaveCount(0)
 })
 
@@ -631,4 +631,50 @@ test('typing in a box never zooms the page', async ({ page }) => {
   expect(await page.evaluate(() => window.visualViewport!.scale)).toBe(1)
   // iPhones zoom in on text under 16 pixels.
   expect(await page.evaluate(() => Math.min(...[...document.querySelectorAll('input, select, textarea')].map((e) => parseFloat(getComputedStyle(e).fontSize))))).toBeGreaterThanOrEqual(16)
+})
+
+test('every goal has a ring, and its color can be changed', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/goals')
+  await page.getByLabel('Daily calories').fill('2000')
+  await page.getByLabel('Daily points').fill('40')
+  await page.getByRole('button', { name: 'Save goals' }).first().click()
+  await expect(page.getByText('Goals saved.')).toBeVisible()
+  const tile = page.locator('[data-ring="calories"]')
+  await expect(tile).toHaveAttribute('data-color', 'orange')
+  await tile.click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Purple' }).click()
+  await expect(tile).toHaveAttribute('data-color', 'purple')
+  await page.goto('/food/usda:00049000006346')
+  await page.locator('[data-log]').click()
+  await page.goto('/')
+  await expect(page.locator('[data-arc]')).toHaveCount(3)
+  await expect(tile).toHaveAttribute('data-color', 'purple')
+  await expect(tile).toContainText('101 of 2000 cal')
+  await expect(page.getByText('of 40 points used')).toBeVisible()
+  // A tap puts that goal in the middle.
+  await tile.click()
+  await expect(page.getByText('101 of 2000 calories used')).toBeVisible()
+  await expect(tile).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('the Add page puts food in the meal that was picked', async ({ page }) => {
+  await signUp(page)
+  await page.getByRole('navigation', { name: 'Main' }).filter({ visible: true }).getByRole('link', { name: 'Add' }).click()
+  await expect(page.getByRole('heading', { name: 'Add food' })).toBeVisible()
+  for (const meal of ['Dinner', 'Lunch']) {
+    await page.locator('main').getByText(meal, { exact: true }).click()
+    await page.locator('main').getByRole('link', { name: /^Search/ }).click()
+    await expect(page.getByText(`Adding to ${meal}`)).toBeVisible()
+    await page.goBack()
+  }
+  await page.locator('main').getByRole('link', { name: /^Quick add/ }).click()
+  await expect(page.getByRole('button', { name: 'Add to Lunch' })).toBeVisible()
+  // With recent foods the page still fits the screen, and one tap adds one again.
+  await page.goto('/food/usda:00049000006346')
+  await page.locator('[data-log]').click()
+  await page.goto('/log')
+  await expect(page.locator('[data-food]').filter({ hasText: 'Test Lemonade' })).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0)
+  await expect.poll(() => page.locator('main').evaluate((m) => Math.max(...[...m.querySelectorAll('*')].map((e) => e.getBoundingClientRect().right)) - innerWidth)).toBeLessThanOrEqual(0)
 })

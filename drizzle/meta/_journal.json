@@ -36,6 +36,13 @@
       "when": 1798346121555,
       "tag": "0004_aspiring_rocket_raccoon",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798346473714,
+      "tag": "0005_pretty_cardiac",
+      "breakpoints": true
     }
   ]
 }

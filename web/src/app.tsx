@@ -21,6 +21,7 @@ import { Family, Join, PersonPage } from './pages/family.tsx'
 import { GoalsPage } from './pages/goals.tsx'
 import { Groceries, PlanPage } from './pages/plan.tsx'
 import { Product } from './pages/product.tsx'
+import { LogPage } from './pages/log.tsx'
 import { PlatePage } from './pages/plate.tsx'
 import { QuickAdd } from './pages/quick.tsx'
 import { EditRecipe, NewRecipe, RecipePage, Recipes } from './pages/recipes.tsx'
@@ -79,6 +80,7 @@ export function App() {
         <Route element={<Shell />}>
           <Route index element={<Today />} />
           <Route path="search" element={<Search />} />
+          <Route path="log" element={<LogPage />} />
           <Route path="scan" element={<Scan />} />
           <Route path="quick" element={<QuickAdd />} />
           <Route path="/plate" element={<PlatePage />} />
@@ -120,11 +122,11 @@ function OnlyOut() {
 const TABS: { to: string; icon: IconName; label: string }[] = [
   { to: '/', icon: 'today', label: 'Home' },
   { to: '/search', icon: 'search', label: 'Find' },
-  { to: '/scan', icon: 'scan', label: 'Scan' },
+  { to: '/log', icon: 'plus', label: 'Add' },
   { to: '/family', icon: 'family', label: 'Family' },
   { to: '/progress', icon: 'chart', label: 'Progress' },
 ]
-const SIDE: typeof TABS = [...TABS, { to: '/plan', icon: 'plan', label: 'Meal plan' }, { to: '/groceries', icon: 'cart', label: 'Groceries' }, { to: '/recipes', icon: 'recipe', label: 'Recipes' }, { to: '/goals', icon: 'goal', label: 'Goals' }, { to: '/settings', icon: 'settings', label: 'Settings' }]
+const SIDE: typeof TABS = [...TABS, { to: '/scan', icon: 'scan', label: 'Scan' }, { to: '/plan', icon: 'plan', label: 'Meal plan' }, { to: '/groceries', icon: 'cart', label: 'Groceries' }, { to: '/recipes', icon: 'recipe', label: 'Recipes' }, { to: '/goals', icon: 'goal', label: 'Goals' }, { to: '/settings', icon: 'settings', label: 'Settings' }]
 
 /** Where each page was scrolled to, so going back lands in the same spot. */
 const spots = new Map<string, number>()
@@ -164,7 +166,7 @@ function Shell() {
 
   const [help, setHelp] = useState(false)
   const go = (to: string) => () => nav(to)
-  useKeys({ h: go('/'), t: go('/'), '/': () => (loc.pathname === '/search' ? document.querySelector<HTMLInputElement>('[data-search]')?.focus() : nav('/search')), s: go('/scan'), q: go('/quick'), f: go('/family'), p: go('/progress'), m: go('/plan'), r: go('/recipes'), g: go('/goals'), '?': () => setHelp(true) })
+  useKeys({ h: go('/'), t: go('/'), '/': () => (loc.pathname === '/search' ? document.querySelector<HTMLInputElement>('[data-search]')?.focus() : nav('/search')), s: go('/scan'), a: go('/log'), q: go('/quick'), f: go('/family'), p: go('/progress'), m: go('/plan'), r: go('/recipes'), g: go('/goals'), '?': () => setHelp(true) })
 
   if (me === undefined) {
     if (q.error)
@@ -177,7 +179,7 @@ function Shell() {
     return null
   }
   if (me === null) return <Navigate to="/login" replace state={{ to: loc.pathname + loc.search }} />
-  const active = TABS.find((t) => (t.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(t.to))) ?? (loc.pathname.startsWith('/person') ? TABS[3] : /^\/(food|add)/.test(loc.pathname) ? TABS[1] : undefined)
+  const active = TABS.find((t) => (t.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(t.to))) ?? (loc.pathname.startsWith('/person') ? TABS[3] : /^\/(food|add)/.test(loc.pathname) ? TABS[1] : /^\/(scan|plate|quick)/.test(loc.pathname) ? TABS[2] : undefined)
   return (
     <div className="lg:pl-60">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-xl focus:bg-card focus:p-3 focus:font-bold">
@@ -198,7 +200,7 @@ function Shell() {
       <CornerChip me={me} />
       <Sheet open={help} onClose={() => setHelp(false)} title="Keyboard shortcuts">
         <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-[16px]">
-          {[['H', 'Home'], ['/', 'Find food'], ['S', 'Scan'], ['Q', 'Quick add'], ['F', 'Family'], ['P', 'Progress'], ['M', 'Meal plan'], ['R', 'Recipes'], ['G', 'Goals'], ['← →', 'Change the day'], ['Esc', 'Close a window']].map(([k, v]) => (
+          {[['H', 'Home'], ['/', 'Find food'], ['A', 'Add food'], ['S', 'Scan'], ['Q', 'Quick add'], ['F', 'Family'], ['P', 'Progress'], ['M', 'Meal plan'], ['R', 'Recipes'], ['G', 'Goals'], ['← →', 'Change the day'], ['Esc', 'Close a window']].map(([k, v]) => (
             <div key={k} className="contents">
               <dt>
                 <kbd className="border-line num grid min-h-10 min-w-10 place-items-center rounded-xl border-[1.5px] border-b-[5px] bg-card px-2">{k}</kbd>
@@ -246,9 +248,9 @@ function TabBar({ active }: { active?: string }) {
         {i >= 0 && <Marker at={i} />}
         {TABS.map((t) => (
           <NavLink key={t.to} to={t.to} end={t.to === '/'} className={cx('relative flex min-h-[66px] flex-col items-center justify-center gap-0.5 text-[13px] font-bold select-none', active === t.to ? 'text-brand-text' : 'text-dim')}>
-            {t.to === '/scan' ? (
+            {t.to === '/log' ? (
               <motion.span whileTap={{ scale: 0.92 }} transition={spring.pop} className="-mt-4 grid size-12 place-items-center rounded-2xl bg-brand text-white shadow-btn">
-                <Icon name="scan" size={32} />
+                <Icon name="plus" size={32} />
               </motion.span>
             ) : (
               <motion.span whileTap={{ scaleX: 1.12, scaleY: 0.8 }} transition={spring.pop} className="grid h-8 place-items-center">

@@ -1,5 +1,5 @@
 import type { Amount, Food, FoodData, FoodPhoto, Nutrients } from './nutrition.ts'
-import type { ActivityKey, GoalType, NutrientGoal, Sex, StageKey } from './goals.ts'
+import type { ActivityKey, GoalColors, GoalType, NutrientGoal, Sex, StageKey } from './goals.ts'
 import type { Meal } from './config.ts'
 import type { WarningResult } from './allergens.ts'
 
@@ -64,6 +64,7 @@ export interface Goals {
   weeklyExtraPoints: number
   waterMl: number
   nutrientGoals: NutrientGoal[]
+  goalColors: GoalColors
   diet: string
   allergens: string[]
   customIngredients: string[]

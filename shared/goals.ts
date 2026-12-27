@@ -36,6 +36,22 @@ export function dayGoals(g: { dailyCalories: number | null; nutrientGoals: Nutri
   }
   return [...out.values()]
 }
+/** In this order, colors next to each other are easy to tell apart, also for people who are colorblind. */
+export const RING_COLORS = ['teal', 'orange', 'blue', 'yellow', 'pink', 'green', 'purple', 'red'] as const
+export type RingColor = (typeof RING_COLORS)[number]
+export type RingKey = 'points' | 'water' | NutrientKey
+export type GoalColors = Partial<Record<RingKey, RingColor>>
+const FIRST_COLORS: GoalColors = { points: 'teal', calories: 'orange', water: 'blue', carbs: 'yellow', protein: 'pink', fiber: 'green', fat: 'purple', sugar: 'red' }
+/** A color for each goal: the one the person picked, then its usual one, then one that is still free. */
+export function ringColors(keys: RingKey[], picked: GoalColors = {}): GoalColors {
+  const out: GoalColors = {}
+  for (const k of keys) if (picked[k]) out[k] = picked[k]
+  const free = (c: RingColor) => !Object.values(out).includes(c)
+  for (const k of keys) if (!out[k] && FIRST_COLORS[k] && free(FIRST_COLORS[k])) out[k] = FIRST_COLORS[k]
+  keys.forEach((k, i) => (out[k] ??= RING_COLORS.find(free) ?? RING_COLORS[i % RING_COLORS.length]))
+  return out
+}
+
 /** Where a day stands: how much over it is, how full the bar is, and where the goal sits on it. */
 export function goalStatus(g: NutrientGoal, value: number): { over: number; inRange: boolean; fill: number; marks: number[] } {
   const top = g.kind === 'range' ? (g.to ?? g.amount) : g.amount

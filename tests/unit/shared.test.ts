@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { checkFood, NO_INFO_TEXT, NONE_FOUND_TEXT } from '../../shared/allergens.ts'
 import { displayBarcode, expandUpcE, normalizeBarcode, normalizeDataBarcode } from '../../shared/barcode.ts'
 import { addDays, isDate, todayIn, weekStart } from '../../shared/dates.ts'
-import { DIET_GOALS, ageOn, dayGoals, goalStatus, isProtected, restingCalories, suggestCalories } from '../../shared/goals.ts'
+import { DIET_GOALS, ageOn, dayGoals, goalStatus, ringColors, isProtected, restingCalories, suggestCalories } from '../../shared/goals.ts'
 import * as N from '../../shared/nutrition.ts'
 import { calcPoints, suggestPointsBudget } from '../../shared/points.ts'
 import { isZeroByDefault } from '../../shared/produce.ts'
@@ -247,6 +247,12 @@ describe('goals', () => {
     expect(Math.abs(tri.target - tri.maintain)).toBeLessThanOrEqual(5)
     expect(suggestCalories({ ...her, stage: 'nurse1', goal: 'lose', paceLb: 2 })).toMatchObject({ paceLb: 1 })
     expect(suggestCalories({ ...her, weightKg: 45, heightCm: 150, activity: 'sedentary', stage: 'tri1' })).toMatchObject({ target: 1800, floorUsed: true })
+  })
+  it('gives each goal its own color', () => {
+    const keys = ['points', 'calories', 'water', 'carbs', 'sodium', 'iron'] as const
+    expect(new Set(Object.values(ringColors([...keys]))).size).toBe(6)
+    expect(ringColors(['points', 'calories'], { calories: 'teal' })).toMatchObject({ calories: 'teal' })
+    expect(ringColors(['points', 'calories'], { calories: 'teal' }).points).not.toBe('teal')
   })
   it('says how far over a goal a day is', () => {
     const at = (kind: any, value: number, to?: number) => goalStatus({ key: 'carbs', kind, amount: 100, to }, value)

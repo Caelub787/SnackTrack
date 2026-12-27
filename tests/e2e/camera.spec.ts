@@ -34,7 +34,8 @@ test.describe('on an iPhone', () => {
     await signUp(page)
     const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true })
     for (let i = 0; i < 2; i++) {
-      await nav.getByRole('link', { name: 'Scan' }).click()
+      await nav.getByRole('link', { name: 'Add' }).click()
+      await page.locator('main').getByRole('link', { name: /^Scan/ }).click()
       await expect(page).toHaveURL(/\/food\//, { timeout: 20_000 })
       // Paused between scans, and still the same one.
       await expect.poll(state).toEqual([['live', false]])

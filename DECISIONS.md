@@ -80,3 +80,5 @@ Small choices made while building, and why.
 61. Something typed under "Add a goal" is saved even if Add was not tapped. Calories there are always the daily calories.
 62. A nutrient goal can be a target, a range, at least, or at most. The home page always shows the real amount, how much it is over, and a line on the bar where the goal is. The low end of a calorie range is kept as "calories at least" next to the daily calories, so older copies of the app still work.
 63. The page has a maximum scale of 1, because the owner does not want phones to zoom in when someone types. On Android this also turns off pinch to zoom.
+64. The home page shows every goal as a ring, up to 8, and as a tile with a bar. The 8 colors were checked for colorblind people in light and dark. A color is saved by itself, so picking one never saves half finished goals.
+65. The middle tab is Add. It picks the meal first and then how to add. Scan is one tap further, and still on the home page.

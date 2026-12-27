@@ -3,8 +3,8 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { LIMITS } from '../../shared/config.ts'
 import { addDays, todayIn, weekStart } from '../../shared/dates.ts'
-import { ageOn, isProtected } from '../../shared/goals.ts'
-import { emptyNutrients, nutrientsFor, type FoodData, type Nutrients } from '../../shared/nutrition.ts'
+import { ageOn, isProtected, RING_COLORS, type RingKey } from '../../shared/goals.ts'
+import { emptyNutrients, NUTRIENT_KEYS, nutrientsFor, type FoodData, type Nutrients } from '../../shared/nutrition.ts'
 import { calcPoints } from '../../shared/points.ts'
 import type { Day, Entry, Progress } from '../../shared/types.ts'
 import { db, schema as s } from '../db/index.ts'
@@ -124,6 +124,15 @@ export async function peopleRoutes(app: FastifyInstance) {
     const v = viewGoals(await loadGoals(person.id), person, access)
     const [w] = access.weight ? await db.select().from(s.weights).where(eq(s.weights.personId, person.id)).orderBy(desc(s.weights.date)).limit(1) : []
     return { ...v, access, latestWeightKg: v.protected ? null : (w?.kg ?? null) }
+  })
+  /** Colors are saved by themselves, so picking one never saves half finished goals. */
+  app.put('/api/people/:id/goal-colors', async (req) => {
+    const u = requireUser(req)
+    const { person } = await requireManage(u, parse(idParam, req.params).id)
+    const b = parse(z.object({ key: z.enum(['points', 'water', ...NUTRIENT_KEYS] as [RingKey, ...RingKey[]]), color: z.enum(RING_COLORS) }), req.body)
+    const goalColors = { ...(await loadGoals(person.id)).goalColors, [b.key]: b.color }
+    await db.update(s.goals).set({ goalColors }).where(eq(s.goals.personId, person.id))
+    return { goalColors }
   })
   app.put('/api/people/:id/goals', async (req) => {
     const u = requireUser(req)
