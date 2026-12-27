@@ -264,11 +264,14 @@ export function Ring({ value, color, size = 132, width = 14, children, label }: 
     </div>
   )
 }
-export function Bar({ value, color = 'var(--brand)' }: { value: number; color?: string }) {
+export function Bar({ value, color = 'var(--brand)', marks = [] }: { value: number; color?: string; /** Lines that show where a goal is, from 0 to 1. */ marks?: number[] }) {
   const fun = useFun()
   return (
-    <div className="h-3 overflow-hidden rounded-full bg-soft" aria-hidden="true">
+    <div className="relative h-3 overflow-hidden rounded-full bg-soft" aria-hidden="true">
       <motion.div className="h-full w-full origin-left rounded-full" style={{ background: color }} initial={{ scaleX: 0 }} animate={{ scaleX: Math.min(1, Math.max(0, value)) }} transition={fun === 'full' ? spring.fill : { duration: 0 }} />
+      {marks.map((m) => (
+        <span key={m} data-mark className="bg-ink absolute inset-y-0 w-[3px] -translate-x-1/2" style={{ left: `${m * 100}%` }} />
+      ))}
     </div>
   )
 }

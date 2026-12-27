@@ -3,8 +3,51 @@ import { nutrientInfo } from './nutrition.ts'
 
 export interface NutrientGoal {
   key: NutrientKey
-  kind: 'min' | 'max'
+  kind: 'min' | 'max' | 'target' | 'range'
+  /** The low end of a range. */
   amount: number
+  /** The high end of a range. */
+  to?: number | null
+}
+export const GOAL_KINDS = [
+  { key: 'target', label: 'Target' },
+  { key: 'range', label: 'Range' },
+  { key: 'min', label: 'At least' },
+  { key: 'max', label: 'At most' },
+] as const
+
+/** The daily calories as a goal. A low end next to them, saved as "at least", makes it a range. */
+export function caloriesGoal(g: { dailyCalories: number | null; nutrientGoals: NutrientGoal[] }): NutrientGoal | null {
+  if (g.dailyCalories === null) return null
+  const low = g.nutrientGoals.find((n) => n.key === 'calories' && n.kind === 'min')
+  return low ? { key: 'calories', kind: 'range', amount: low.amount, to: g.dailyCalories } : { key: 'calories', kind: 'target', amount: g.dailyCalories }
+}
+/** One goal for each nutrient. "At least" and "at most" for the same one become a range. */
+export function dayGoals(g: { dailyCalories: number | null; nutrientGoals: NutrientGoal[] }): NutrientGoal[] {
+  const cal = caloriesGoal(g)
+  const out = new Map<NutrientKey, NutrientGoal>(cal ? [['calories', cal]] : [])
+  for (const n of g.nutrientGoals) {
+    const old = out.get(n.key)
+    if (!old) out.set(n.key, n)
+    else if (n.key !== 'calories' && ((old.kind === 'min' && n.kind === 'max') || (old.kind === 'max' && n.kind === 'min'))) {
+      const [low, high] = old.kind === 'min' ? [old.amount, n.amount] : [n.amount, old.amount]
+      if (high > low) out.set(n.key, { key: n.key, kind: 'range', amount: low, to: high })
+    }
+  }
+  return [...out.values()]
+}
+/** Where a day stands: how much over it is, how full the bar is, and where the goal sits on it. */
+export function goalStatus(g: NutrientGoal, value: number): { over: number; inRange: boolean; fill: number; marks: number[] } {
+  const top = g.kind === 'range' ? (g.to ?? g.amount) : g.amount
+  const diff = Math.round((value - top) * (g.key === 'calories' ? 1 : 10)) / (g.key === 'calories' ? 1 : 10)
+  const over = g.kind === 'min' ? 0 : Math.max(0, diff)
+  const full = Math.max(top, over > 0 ? value : 0) || 1
+  return {
+    over,
+    inRange: g.kind === 'range' && over === 0 && value >= g.amount,
+    fill: Math.min(1, value / full),
+    marks: [...(g.kind === 'range' ? [g.amount / full] : []), ...(over > 0 ? [top / full] : [])],
+  }
 }
 
 export const DIETS = [
@@ -92,20 +135,23 @@ export const DOCTOR_TEXT = 'We show nutrition only here. Please talk to your doc
 export const DIABETIC_TEXT = 'Carb needs are different for everyone, so this does not set a carb limit. Ask your doctor or dietitian for yours, then add it below. Do not use this app to work out insulin.'
 export const MEDICAL_TEXT = 'This app gives estimates and is not medical advice.'
 
-/** True when weight targets and calorie cuts must stay off. */
-export function isProtected(p: { birthDate: string | null; pregnant: boolean }, today: string): boolean {
-  return p.pregnant || (p.birthDate !== null && ageOn(p.birthDate, today) < 18)
+/** True under 18, when weight targets and calorie limits must stay off. */
+export function isProtected(p: { birthDate: string | null }, today: string): boolean {
+  return p.birthDate !== null && ageOn(p.birthDate, today) < 18
 }
 
-/** The lowest daily calorie goal while pregnant or breastfeeding, so it can never be a cut. */
-export const PREGNANT_FLOOR = 1800
-export const PREGNANT_TEXT = `Weight goals are off here. You can still set daily calories, ${PREGNANT_FLOOR} or more. Ask your doctor what is right for you.`
-
-/** The lowest daily calories this person may set, or null when they may not set any (under 18). */
-export function calorieFloor(p: { birthDate: string | null; pregnant: boolean }, today: string): number | null {
-  if (p.birthDate !== null && ageOn(p.birthDate, today) < 18) return null
-  return p.pregnant ? PREGNANT_FLOOR : 500
-}
+/** Extra calories a day on top of the usual need. These are the older US and Canada reference amounts, for one baby. */
+export const STAGES = [
+  { key: 'tri1', label: 'Pregnant, months 1 to 3', extra: 0 },
+  { key: 'tri2', label: 'Pregnant, months 4 to 6', extra: 340 },
+  { key: 'tri3', label: 'Pregnant, months 7 to 9', extra: 450 },
+  { key: 'nurse1', label: 'Breastfeeding, baby is 0 to 6 months', extra: 330 },
+  { key: 'nurse2', label: 'Breastfeeding, baby is 7 months or older', extra: 400 },
+] as const
+export type StageKey = (typeof STAGES)[number]['key']
+/** The app never suggests less than this while pregnant or breastfeeding. People can still type their own number. */
+export const STAGE_FLOOR = 1800
+export const NURSING_LOSS_LB_WEEK = 1
 
 /** Mifflin St Jeor resting calories. */
 export function restingCalories(weightKg: number, heightCm: number, age: number, sex: Sex): number {
@@ -121,25 +167,29 @@ export interface TargetInput {
   goal: GoalType
   /** Pounds a week, always positive. */
   paceLb?: number
-  pregnant?: boolean
+  stage?: StageKey | null
 }
 export type TargetResult =
-  | { ok: true; maintain: number; target: number; paceLb: number; floorUsed: boolean }
+  | { ok: true; /** Includes `extra`. */ maintain: number; extra: number; target: number; paceLb: number; floorUsed: boolean }
   | { ok: false; reason: 'protected' }
 
 export function suggestCalories(i: TargetInput): TargetResult {
-  if (i.age < 18 || i.pregnant) return { ok: false, reason: 'protected' }
+  if (i.age < 18) return { ok: false, reason: 'protected' }
   const factor = ACTIVITY.find((a) => a.key === i.activity)!.factor
-  const maintain = restingCalories(i.weightKg, i.heightCm, i.age, i.sex) * factor
-  const pace = i.goal === 'maintain' ? 0 : Math.min(MAX_LOSS_LB_WEEK, Math.max(0, i.paceLb ?? 1))
+  const extra = STAGES.find((s) => s.key === i.stage)?.extra ?? 0
+  const maintain = restingCalories(i.weightKg, i.heightCm, i.age, i.sex) * factor + extra
+  // While pregnant the extra calories already cover the healthy gain, so nothing is cut or added on top.
+  const pregnant = !!i.stage?.startsWith('tri')
+  const most = i.stage && i.goal === 'lose' ? NURSING_LOSS_LB_WEEK : MAX_LOSS_LB_WEEK
+  const pace = i.goal === 'maintain' || pregnant ? 0 : Math.min(most, Math.max(0, i.paceLb ?? 1))
   const change = ((i.goal === 'lose' ? -1 : 1) * pace * KCAL_PER_LB) / 7
   const wanted = maintain + change
-  const floor = CALORIE_FLOOR[i.sex]
+  const floor = Math.max(CALORIE_FLOOR[i.sex], i.stage ? STAGE_FLOOR : 0)
   const target = Math.max(floor, Math.round(wanted / 10) * 10)
-  return { ok: true, maintain: Math.round(maintain), target, paceLb: pace, floorUsed: wanted < floor }
+  return { ok: true, maintain: Math.round(maintain), extra, target, paceLb: pace, floorUsed: wanted < floor }
 }
 
 export function goalText(g: NutrientGoal): string {
   const n = nutrientInfo(g.key)
-  return `${n.label} ${g.kind === 'min' ? 'at least' : 'at most'} ${g.amount} ${n.unit}`
+  return `${n.label} ${GOAL_KINDS.find((k) => k.key === g.kind)!.label.toLowerCase()} ${g.amount}${g.kind === 'range' ? ` to ${g.to}` : ''} ${n.unit}`
 }

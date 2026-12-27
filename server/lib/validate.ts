@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { ALLERGENS } from '../../shared/allergens.ts'
 import { MEALS } from '../../shared/config.ts'
 import { isDate, isTimeZone } from '../../shared/dates.ts'
-import { ACTIVITY, DIETS } from '../../shared/goals.ts'
+import { ACTIVITY, DIETS, type StageKey, STAGES } from '../../shared/goals.ts'
 import { NUTRIENT_KEYS, type NutrientKey } from '../../shared/nutrition.ts'
 import { badRequest } from './errors.ts'
 
@@ -68,6 +68,8 @@ export const goalsInput = z.object({
   heightCm: z.number().min(40).max(260).nullable(),
   activity: z.enum(ACTIVITY.map((a) => a.key) as [string, ...string[]]),
   pregnant: z.boolean(),
+  // Not sent by older copies of the app, and then it stays as it was.
+  stage: z.enum(STAGES.map((x) => x.key) as [StageKey, ...StageKey[]]).nullable().optional(),
   paceLb: z.number().min(0).max(2, 'Up to 2 pounds a week is the most we suggest.'),
   targetWeightKg: z.number().min(20).max(400).nullable(),
   targetDate: day.nullable(),
@@ -75,7 +77,7 @@ export const goalsInput = z.object({
   dailyPoints: z.number().int().min(0).max(500).nullable(),
   weeklyExtraPoints: z.number().int().min(0).max(500),
   waterMl: z.number().int().min(0).max(10000),
-  nutrientGoals: z.array(z.object({ key: z.enum(NUTRIENT_KEYS as [NutrientKey, ...NutrientKey[]]), kind: z.enum(['min', 'max']), amount: z.number().min(0).max(100000) })).max(30),
+  nutrientGoals: z.array(z.object({ key: z.enum(NUTRIENT_KEYS as [NutrientKey, ...NutrientKey[]]), kind: z.enum(['min', 'max', 'target', 'range']), amount: z.number().min(0).max(100000), to: z.number().min(0).max(100000).nullish() }).refine((n) => n.kind !== 'range' || (n.to ?? 0) > n.amount, 'The second number in a range needs to be bigger than the first.')).max(30),
   diet: z.enum(DIETS.map((d) => d.key) as [string, ...string[]]),
   allergens: z.array(allergenKey).max(20),
   customIngredients: z.array(txt(60)).max(30),

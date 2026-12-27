@@ -213,27 +213,43 @@ describe('inside a family', () => {
 
 describe('goals keep people safe', () => {
   const goals = async (c: Client, over: object) => c.put(`/api/people/${c.personId}/goals`, { ...(await c.ok(c.get(`/api/people/${c.personId}/goals`))).goals, ...over })
-  it('refuses weight goals and calorie limits for kids and during pregnancy', async () => {
+  it('refuses weight goals and calorie limits for kids', async () => {
     const c = await signUp(app)
     const kid = { birthDate: addDays(DAY, -365 * 15) }
-    for (const over of [{ ...kid, goal: 'lose' }, { ...kid, targetWeightKg: 50 }, { ...kid, dailyCalories: 1500 }, { pregnant: true, birthDate: '1990-01-01', goal: 'lose' }])
+    for (const over of [{ ...kid, goal: 'lose' }, { ...kid, targetWeightKg: 50 }, { ...kid, dailyCalories: 1500 }])
       expect((await goals(c, over)).body.error).toBe('protected')
     expect((await goals(c, { goal: 'lose' })).body.error).toBe('need_age')
     expect((await goals(c, { birthDate: '1990-01-01', goal: 'lose', paceLb: 3 })).status).toBe(400)
     expect((await goals(c, { birthDate: '1990-01-01', goal: 'lose', dailyCalories: 1800, dailyPoints: 44 })).status).toBe(200)
-    // Turning on pregnancy later hides the old limits too.
-    const r = await goals(c, { pregnant: true, goal: 'maintain', dailyCalories: null, targetWeightKg: null })
-    expect(r.body).toMatchObject({ protected: true, goals: { dailyCalories: null, dailyPoints: null } })
   })
-  it('lets a pregnant adult set daily calories, but never a low number', async () => {
+  it('lets a pregnant or breastfeeding adult set any goal, and hides it from family', async () => {
     const c = await signUp(app)
-    const adult = { pregnant: true, birthDate: '1990-01-01' }
-    expect((await goals(c, { ...adult, dailyCalories: 2200, dailyPoints: 40 })).body).toMatchObject({ protected: true, goals: { dailyCalories: 2200, dailyPoints: null, goal: 'maintain' } })
-    expect((await c.ok(c.get(`/api/people/${c.personId}/day/${DAY}`))).goals.dailyCalories).toBe(2200)
-    expect((await goals(c, { ...adult, dailyCalories: 1799 })).body.error).toBe('too_low')
-    // The nutrient list is no way around it.
-    expect((await goals(c, { ...adult, dailyCalories: null, nutrientGoals: [{ key: 'calories', kind: 'max', amount: 1200 }] })).body.error).toBe('too_low')
-    expect((await goals(c, { ...adult, targetWeightKg: 50 })).body.error).toBe('protected')
-    expect((await goals(c, { pregnant: true, birthDate: addDays(DAY, -365 * 16), dailyCalories: 2200 })).body.error).toBe('protected')
+    const d = await signUp(app)
+    await makeFamily(c, d)
+    const adult = { pregnant: true, stage: 'nurse1', birthDate: '1990-01-01' }
+    expect((await goals(c, { ...adult, goal: 'lose', targetWeightKg: 60, dailyCalories: 2200, dailyPoints: 40 })).body).toMatchObject({ protected: false, goals: { stage: 'nurse1', goal: 'lose', dailyCalories: 2200, dailyPoints: 40 } })
+    expect((await d.ok(d.get(`/api/people/${c.personId}/day/${DAY}`))).goals).toMatchObject({ pregnant: false, stage: null, dailyCalories: 2200 })
+    // An older copy of the app does not know the stage, so it stays.
+    expect((await goals(c, { stage: undefined })).body.goals.stage).toBe('nurse1')
+    expect((await goals(c, { pregnant: false })).body.goals.stage).toBeNull()
+    expect((await goals(c, { ...adult, birthDate: addDays(DAY, -365 * 16), dailyCalories: 2200 })).body.error).toBe('protected')
+  })
+  it('saves targets and ranges, and calories stay one number', async () => {
+    const c = await signUp(app)
+    const r = await goals(c, { nutrientGoals: [{ key: 'calories', kind: 'range', amount: 1800, to: 2200 }, { key: 'carbs', kind: 'range', amount: 100, to: 130 }, { key: 'fiber', kind: 'target', amount: 28 }] })
+    expect(r.body.goals.dailyCalories).toBe(2200)
+    expect(r.body.goals.nutrientGoals).toMatchObject([{ key: 'calories', kind: 'min', amount: 1800 }, { key: 'carbs', kind: 'range', amount: 100, to: 130 }, { key: 'fiber', kind: 'target' }])
+    // A low end that is no longer below the daily calories goes away.
+    expect((await goals(c, { dailyCalories: 1700 })).body.goals.nutrientGoals.map((n: any) => n.key)).toEqual(['carbs', 'fiber'])
+    expect((await goals(c, { nutrientGoals: [{ key: 'carbs', kind: 'range', amount: 130, to: 100 }] })).status).toBe(400)
+    const kid = { birthDate: addDays(DAY, -365 * 15), dailyCalories: null }
+    for (const kind of ['target', 'range']) expect((await goals(c, { ...kid, nutrientGoals: [{ key: 'calories', kind, amount: 1200, to: 1400 }] })).body.error).toBe('protected')
+  })
+  it('counts "calories at least" as the daily calories, also when it was saved before', async () => {
+    const c = await signUp(app)
+    const list = { nutrientGoals: [{ key: 'calories', kind: 'min', amount: 2100 }, { key: 'fiber', kind: 'min', amount: 28 }] }
+    expect((await goals(c, list)).body.goals).toMatchObject({ dailyCalories: 2100, nutrientGoals: [{ key: 'fiber' }] })
+    await db.update(s.goals).set({ dailyCalories: null, ...(list as any) }).where(eq(s.goals.personId, c.personId))
+    expect((await c.ok(c.get(`/api/people/${c.personId}/day/${DAY}`))).goals).toMatchObject({ dailyCalories: 2100, nutrientGoals: [{ key: 'fiber' }] })
   })
 })

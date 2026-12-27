@@ -2,14 +2,14 @@ import { useQuery } from '@tanstack/react-query'
 import { type ReactNode, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ALLERGENS } from '@shared/allergens.ts'
-import { ACTIVITY, type ActivityKey, ageOn, calorieFloor, DIABETIC_TEXT, DIET_GOALS, type DietKey, DIETS, DOCTOR_TEXT, isProtected, kgToLb, lbToKg, MEDICAL_TEXT, type NutrientGoal, PREGNANT_FLOOR, PREGNANT_TEXT, suggestCalories } from '@shared/goals.ts'
+import { ACTIVITY, type ActivityKey, ageOn, caloriesGoal, DIABETIC_TEXT, DIET_GOALS, type DietKey, DIETS, DOCTOR_TEXT, GOAL_KINDS, isProtected, kgToLb, lbToKg, MEDICAL_TEXT, type NutrientGoal, STAGE_FLOOR, type StageKey, STAGES, suggestCalories } from '@shared/goals.ts'
 import { formatNumber, nutrientInfo, type NutrientKey, NUTRIENTS } from '@shared/nutrition.ts'
 import { suggestPointsBudget } from '@shared/points.ts'
 import type { Access, Goals } from '@shared/types.ts'
 import { errorText, get, put } from '../api.ts'
 import { Chip } from '../chip/Chip.tsx'
 import { todayIn, useActive, useRefresh, useSettings } from '../data.ts'
-import { Alert, Button, Card, CheckPill, Choice, Field, H2, IconButton, Input, Load, Loading, NumberInput, Page, Select, toast, Toggle } from '../ui.tsx'
+import { Alert, Button, Card, CheckPill, Choice, cx, Field, H2, IconButton, Input, Load, Loading, NumberInput, Page, Select, toast, Toggle } from '../ui.tsx'
 
 interface Data {
   goals: Goals
@@ -42,26 +42,34 @@ function Form({ d }: { d: Data }) {
   const [custom, setCustom] = useState('')
   const set = (x: Partial<Goals>) => setG((o) => ({ ...o, ...x }))
   const safe = isProtected(g, today)
-  const canSetCalories = calorieFloor(g, today) !== null
+  // Something typed under "Add a goal" counts when saving, even if Add was not tapped.
+  const [draft, setDraft] = useState<Draft>(NO_DRAFT)
+  const full = withDraft(g, draft)
+  const cal = safe ? null : caloriesGoal(g)
   const kg = weight === null ? null : us ? lbToKg(weight) : weight
   const age = g.birthDate ? ageOn(g.birthDate, today) : null
-  const ready = !safe && kg && g.heightCm && age !== null && g.sex
-  const tip = ready ? suggestCalories({ weightKg: kg, heightCm: g.heightCm!, age, sex: g.sex!, activity: g.activity, goal: g.goal, paceLb: g.paceLb }) : null
+  const sex = g.sex ?? (g.pregnant ? 'female' : null)
+  const stage = g.pregnant ? g.stage : null
+  const ready = !safe && kg && g.heightCm && age !== null && sex && (!g.pregnant || stage)
+  const tip = ready ? suggestCalories({ weightKg: kg, heightCm: g.heightCm!, age, sex: sex!, activity: g.activity, goal: g.goal, paceLb: g.paceLb, stage }) : null
   const feet = g.heightCm === null ? null : Math.floor(Math.round(g.heightCm / 2.54) / 12)
   const inches = g.heightCm === null ? null : Math.round(g.heightCm / 2.54) % 12
 
   // A goal with no daily number shows nothing on the home page, so empty boxes take the suggestion.
   const wants = g.goal !== 'maintain' && tip?.ok ? tip.target : null
-  const autoCalories = g.dailyCalories ?? (g.dailyPoints === null ? wants : null)
+  const autoCalories = full.dailyCalories ?? (g.dailyPoints === null ? wants : null)
   const autoPoints = g.dailyPoints ?? (autoCalories ? suggestPointsBudget(autoCalories) : null)
 
   const save = async (use?: Partial<Goals>) => {
+    if (draft.amount !== null && !draftReady(draft)) return setError('Finish the range under Add a goal, or empty it. The second number needs to be bigger.')
     setBusy(true)
     setError('')
     try {
-      const body = { ...g, dailyCalories: autoCalories, dailyPoints: autoPoints, ...use }
-      if (safe) Object.assign(body, { goal: g.goal === 'lose' ? 'maintain' : g.goal, targetWeightKg: null, targetDate: null, dailyCalories: canSetCalories ? g.dailyCalories : null, dailyPoints: null, weeklyExtraPoints: 0 })
-      await put(`/api/people/${p.id}/goals`, { ...body, nutrientGoals: g.nutrientGoals.filter((n) => n.amount !== null) })
+      const body = { ...full, dailyCalories: autoCalories, dailyPoints: autoPoints, ...use }
+      if (safe) Object.assign(body, { goal: g.goal === 'lose' ? 'maintain' : g.goal, targetWeightKg: null, targetDate: null, dailyCalories: null, dailyPoints: null, weeklyExtraPoints: 0 })
+      const saved = await put<Data>(`/api/people/${p.id}/goals`, { ...body, nutrientGoals: full.nutrientGoals.filter((n) => n.amount !== null) })
+      set({ nutrientGoals: saved.goals.nutrientGoals })
+      setDraft(NO_DRAFT)
       if (!safe) set({ dailyCalories: body.dailyCalories, dailyPoints: body.dailyPoints })
       if (!safe && kg && Math.abs(kg - (d.latestWeightKg ?? 0)) > 0.05) await put(`/api/people/${p.id}/weight/${today}`, { kg })
       await refresh('goals', 'day', 'progress', 'family', 'food')
@@ -74,32 +82,70 @@ function Form({ d }: { d: Data }) {
   return (
     <form className="grid items-start gap-4 lg:grid-cols-2" onSubmit={(e) => (e.preventDefault(), void save())} noValidate>
       <div className="grid gap-4">
+        {!safe && (
+          <Card className="grid gap-4">
+            <H2>Daily goals</H2>
+            <p className="text-dim -mt-3 text-[15px] font-semibold">These show on the home page.</p>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Daily calories">
+                <NumberInput inputMode="numeric" placeholder={autoCalories ? String(autoCalories) : undefined} value={g.dailyCalories} onChange={(v) => set({ dailyCalories: v === null ? null : Math.round(v) })} className="num text-[18px]" />
+              </Field>
+              <Field label="Daily points">
+                <NumberInput inputMode="numeric" placeholder={autoPoints ? String(autoPoints) : undefined} value={g.dailyPoints} onChange={(v) => set({ dailyPoints: v === null ? null : Math.round(v) })} className="num text-[18px]" />
+              </Field>
+            </div>
+            {g.dailyCalories && suggestPointsBudget(g.dailyCalories) !== g.dailyPoints && (
+              <Button look="soft" small onClick={() => set({ dailyPoints: suggestPointsBudget(g.dailyCalories!) })}>
+                Suggest {suggestPointsBudget(g.dailyCalories)} points from my calories
+              </Button>
+            )}
+            {g.pregnant && g.dailyCalories !== null && g.dailyCalories < STAGE_FLOOR && <Alert look="info">That is less than most people need while pregnant or breastfeeding. Please ask your doctor first.</Alert>}
+            {tip?.ok ? (
+              <div className="rounded-2xl bg-teal-soft p-4 text-teal-text" data-suggestion>
+                <p className="num text-[20px]">About {tip.target} calories a day</p>
+                <p className="font-semibold">
+                  {tip.extra > 0 ? `Your usual need plus ${tip.extra} extra is about ${tip.maintain}.` : `Staying the same takes about ${tip.maintain}.`}
+                  {stage?.startsWith('tri') && g.goal !== 'maintain' && ' While pregnant this does not add or cut anything for weight.'}
+                  {tip.floorUsed && ` We never suggest less than ${tip.target}.`} This is an estimate.
+                </p>
+                <Button look="plain" small className="mt-3" busy={busy} onClick={() => void save({ dailyCalories: tip.target, dailyPoints: suggestPointsBudget(tip.target) })}>
+                  Use {tip.target} calories and {suggestPointsBudget(tip.target)} points
+                </Button>
+              </div>
+            ) : (
+              <p className="text-dim font-semibold">Type your own numbers, or fill in the parts below to get a suggestion.</p>
+            )}
+            {error && (
+              <div className="lg:hidden">
+                <Alert>{error}</Alert>
+              </div>
+            )}
+            <Button type="submit" wide busy={busy}>
+              Save goals
+            </Button>
+          </Card>
+        )}
         <Card className="grid gap-4">
           <H2>About {p.managed ? p.name : 'you'}</H2>
           <p className="text-dim -mt-3 text-[15px] font-semibold">Only you can see this part. It is used for the suggestions.</p>
           <Field label="Birth date">
             <Input type="date" max={today} min="1900-01-01" value={g.birthDate ?? ''} onChange={(e) => set({ birthDate: e.target.value || null })} />
           </Field>
-          <Toggle on={g.pregnant} onChange={(pregnant) => set({ pregnant, ...(pregnant && (g.dailyCalories ?? 0) < PREGNANT_FLOOR && { dailyCalories: null }) })} label="Pregnant or breastfeeding" />
+          <Toggle on={g.pregnant} onChange={(pregnant) => set({ pregnant })} label="Pregnant or breastfeeding" />
+          {g.pregnant && !safe && (
+            <Field label="Which one?" hint="This adds the extra calories you need. Change it as time goes on.">
+              <Select value={g.stage ?? ''} onChange={(e) => set({ stage: (e.target.value || null) as StageKey | null })}>
+                <option value="">Pick one</option>
+                {STAGES.map((x) => (
+                  <option key={x.key} value={x.key}>
+                    {x.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
           {safe ? (
-            <>
-              <Alert look="info">{canSetCalories ? PREGNANT_TEXT : DOCTOR_TEXT}</Alert>
-              {canSetCalories && (
-                <>
-                  <Field label="Daily calories">
-                    <NumberInput inputMode="numeric" value={g.dailyCalories} onChange={(v) => set({ dailyCalories: v === null ? null : Math.round(v) })} className="num text-[18px]" />
-                  </Field>
-                  {error && (
-                    <div className="lg:hidden">
-                      <Alert>{error}</Alert>
-                    </div>
-                  )}
-                  <Button type="submit" wide busy={busy} className="lg:hidden">
-                    Save goals
-                  </Button>
-                </>
-              )}
-            </>
+            <Alert look="info">{DOCTOR_TEXT}</Alert>
           ) : (
             <>
               <Field label="Sex" hint="The calorie formula needs this.">
@@ -164,32 +210,6 @@ function Form({ d }: { d: Data }) {
                   </Field>
                 </div>
               </>
-            )}
-            {tip?.ok ? (
-              <div className="rounded-2xl bg-teal-soft p-4 text-teal-text" data-suggestion>
-                <p className="num text-[20px]">About {tip.target} calories a day</p>
-                <p className="font-semibold">
-                  Staying the same takes about {tip.maintain}.{tip.floorUsed && ` We never suggest less than ${tip.target}.`} This is an estimate.
-                </p>
-                <Button look="plain" small className="mt-3" busy={busy} onClick={() => void save({ dailyCalories: tip.target, dailyPoints: suggestPointsBudget(tip.target) })}>
-                  Use {tip.target} calories and {suggestPointsBudget(tip.target)} points
-                </Button>
-              </div>
-            ) : (
-              <p className="text-dim font-semibold">Fill in birth date, sex, height, and weight to get a suggestion. You can also just type your own numbers.</p>
-            )}
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Daily calories">
-                <NumberInput inputMode="numeric" placeholder={autoCalories ? String(autoCalories) : undefined} value={g.dailyCalories} onChange={(v) => set({ dailyCalories: v === null ? null : Math.round(v) })} className="num text-[18px]" />
-              </Field>
-              <Field label="Daily points">
-                <NumberInput inputMode="numeric" placeholder={autoPoints ? String(autoPoints) : undefined} value={g.dailyPoints} onChange={(v) => set({ dailyPoints: v === null ? null : Math.round(v) })} className="num text-[18px]" />
-              </Field>
-            </div>
-            {g.dailyCalories && suggestPointsBudget(g.dailyCalories) !== g.dailyPoints && (
-              <Button look="soft" small onClick={() => set({ dailyPoints: suggestPointsBudget(g.dailyCalories!) })}>
-                Suggest {suggestPointsBudget(g.dailyCalories)} points from my calories
-              </Button>
             )}
             <Field label="Weekly extra points" hint="Used when a day goes over. 0 turns this off.">
               <NumberInput inputMode="numeric" value={g.weeklyExtraPoints} onChange={(v) => set({ weeklyExtraPoints: Math.round(v ?? 0) })} />
@@ -260,15 +280,16 @@ function Form({ d }: { d: Data }) {
           <Field label={us ? 'Water in fluid ounces' : 'Water in ml'}>
             <NumberInput inputMode="numeric" value={us ? Math.round(g.waterMl / 29.5735) : g.waterMl} onChange={(v) => set({ waterMl: Math.round((v ?? 0) * (us ? 29.5735 : 1)) })} />
           </Field>
-          {canSetCalories && g.dailyCalories !== null && <GoalRow word={safe ? 'a day' : undefined} goal={{ key: 'calories', kind: 'max', amount: g.dailyCalories }} onChange={(x) => set({ dailyCalories: Math.round(x.amount) })} onRemove={() => set({ dailyCalories: null })} />}
-          {g.nutrientGoals.map((n, i) => (
+          {cal && <GoalRow goal={cal} onChange={(x) => setG(withCalories(g, x))} onRemove={() => setG(withCalories(g, null))} />}
+          {g.nutrientGoals.map((n, i) => (cal && n.key === 'calories') || (
             <GoalRow key={`${n.key}${n.kind}`} goal={n} onChange={(x) => set({ nutrientGoals: g.nutrientGoals.map((o, k) => (k === i ? x : o)) })} onRemove={() => set({ nutrientGoals: g.nutrientGoals.filter((_, k) => k !== i) })} />
           ))}
           <AddGoal
-            calories={canSetCalories}
-            used={g.dailyCalories === null ? g.nutrientGoals : [...g.nutrientGoals, { key: 'calories', kind: 'max', amount: g.dailyCalories }]}
-            // At most this many calories is the same number as "Daily calories", so it lives there.
-            onAdd={(n) => set(n.key === 'calories' && n.kind === 'max' ? { dailyCalories: Math.round(n.amount) } : { nutrientGoals: [...g.nutrientGoals, n] })}
+            calories={!safe}
+            draft={draft}
+            onDraft={setDraft}
+            used={cal ? [...g.nutrientGoals, cal] : g.nutrientGoals}
+            onAdd={() => (setG(full), setDraft(NO_DRAFT))}
           />
         </Card>
         {error && <Alert>{error}</Alert>}
@@ -290,43 +311,96 @@ function Form({ d }: { d: Data }) {
 function mergeDiet(now: NutrientGoal[], from: DietKey, to: DietKey): NutrientGoal[] {
   const old = DIET_GOALS[from] ?? []
   const kept = now.filter((n) => !old.some((o) => o.key === n.key && o.kind === n.kind && o.amount === n.amount))
-  return [...kept, ...DIET_GOALS[to].filter((n) => !kept.some((k) => k.key === n.key && k.kind === n.kind))]
+  return [...kept, ...DIET_GOALS[to].filter((n) => !kept.some((k) => k.key === n.key))]
 }
-function GoalRow({ goal, word = goal.kind === 'min' ? 'at least' : 'at most', onChange, onRemove }: { goal: NutrientGoal; word?: string; onChange: (g: NutrientGoal) => void; onRemove: () => void }): ReactNode {
+type Draft = Omit<NutrientGoal, 'amount'> & { amount: number | null }
+const NO_DRAFT: Draft = { key: 'protein', kind: 'target', amount: null, to: null }
+const draftReady = (d: Draft): d is NutrientGoal => d.amount !== null && (d.kind !== 'range' || (d.to ?? 0) > d.amount)
+
+/** Calories are the same number as "Daily calories". A range also keeps its low end in the list. */
+function withCalories(g: Goals, n: NutrientGoal | null): Goals {
+  const rest = g.nutrientGoals.filter((x) => x.key !== 'calories')
+  if (!n) return { ...g, dailyCalories: null, nutrientGoals: rest }
+  if (n.kind !== 'range') return { ...g, dailyCalories: Math.round(n.amount), nutrientGoals: rest }
+  return { ...g, dailyCalories: Math.round(n.to ?? n.amount), nutrientGoals: [...rest, { key: 'calories', kind: 'min', amount: n.amount }] }
+}
+/** Adds what is typed under "Add a goal". */
+function withDraft(g: Goals, d: Draft): Goals {
+  if (!draftReady(d) || g.nutrientGoals.some((n) => n.key === d.key)) return g
+  if (d.key === 'calories') return g.dailyCalories === null ? withCalories(g, d) : g
+  return { ...g, nutrientGoals: [...g.nutrientGoals, d.kind === 'range' ? d : { ...d, to: null }] }
+}
+/** Calories only have a target or a range. */
+const kindsFor = (key: NutrientKey) => GOAL_KINDS.filter((k) => key !== 'calories' || k.key === 'target' || k.key === 'range')
+
+function GoalRow({ goal, onChange, onRemove }: { goal: NutrientGoal; onChange: (g: NutrientGoal) => void; onRemove: () => void }): ReactNode {
   const n = nutrientInfo(goal.key)
+  const range = goal.kind === 'range'
+  const word = range ? 'from' : GOAL_KINDS.find((k) => k.key === goal.kind)!.label.toLowerCase()
+  const box = 'num min-w-0 flex-1 px-2 text-right'
+  const change = (kind: NutrientGoal['kind']) => {
+    // A range starts 10% around the number, and going back keeps the high end.
+    if (kind === 'range') onChange({ ...goal, kind, amount: Math.round(goal.amount * 0.9), to: Math.round(goal.amount * 1.1) || 1 })
+    else onChange({ ...goal, kind, amount: range ? (goal.to ?? goal.amount) : goal.amount, to: null })
+  }
   return (
-    <div className="flex items-center gap-2">
-      <span className="min-w-0 flex-1 font-bold">
-        {n.label} <span className="text-dim font-semibold">{word}</span>
-      </span>
-      <NumberInput aria-label={`${n.label} ${word} in ${n.unit}`} value={goal.amount} onChange={(v) => onChange({ ...goal, amount: v ?? 0 })} className="num w-24 min-w-0 text-right" />
-      <span className="w-9 font-bold">{n.unit}</span>
-      <IconButton icon="close" label={`Remove the ${n.label} goal`} onClick={onRemove} />
+    <div className="border-line border-b-[1.5px] pb-3" data-goal={goal.key}>
+      <div className="flex items-center gap-2">
+        <span className="min-w-0 flex-1 font-bold">{n.label}</span>
+        <IconButton icon="close" label={`Remove the ${n.label} goal`} onClick={onRemove} />
+      </div>
+      <div className="flex items-center gap-2">
+        <Select aria-label={`Kind of ${n.label} goal`} value={goal.kind} onChange={(e) => change(e.target.value as NutrientGoal['kind'])} className="w-28 shrink-0 px-2">
+          {kindsFor(goal.key).map((k) => (
+            <option key={k.key} value={k.key}>
+              {k.label}
+            </option>
+          ))}
+        </Select>
+        <NumberInput aria-label={`${n.label} ${word} in ${n.unit}`} value={goal.amount} onChange={(v) => onChange({ ...goal, amount: v ?? 0 })} className={box} />
+        {range && (
+          <>
+            <span className="font-semibold">to</span>
+            <NumberInput aria-label={`${n.label} to in ${n.unit}`} value={goal.to ?? null} onChange={(v) => onChange({ ...goal, to: v ?? 0 })} className={box} />
+          </>
+        )}
+        <span className="w-8 shrink-0 font-bold">{goal.key === 'calories' ? 'cal' : n.unit}</span>
+      </div>
     </div>
   )
 }
-function AddGoal({ used, calories, onAdd }: { used: NutrientGoal[]; calories: boolean; onAdd: (g: NutrientGoal) => void }) {
-  const [key, setKey] = useState<NutrientKey>('protein')
-  const [kind, setKind] = useState<'min' | 'max'>('min')
-  const [amount, setAmount] = useState<number | null>(null)
-  const taken = used.some((u) => u.key === key && u.kind === kind)
+function AddGoal({ used, calories, draft, onDraft, onAdd }: { used: NutrientGoal[]; calories: boolean; draft: Draft; onDraft: (d: Draft) => void; onAdd: () => void }) {
+  const { key, kind } = draft
+  const taken = used.some((u) => u.key === key)
+  const unit = key === 'calories' ? 'cal' : nutrientInfo(key).unit
   return (
     <fieldset className="border-line rounded-2xl border-[1.5px] border-dashed p-3">
       <legend className="px-1 font-bold">Add a goal</legend>
       <div className="grid grid-cols-2 gap-2">
-        <Select aria-label="Nutrient" value={key} onChange={(e) => (setKey(e.target.value as NutrientKey), e.target.value === 'calories' && setKind('max'))}>
+        <Select
+          aria-label="Nutrient"
+          value={key}
+          onChange={(e) => {
+            const next = e.target.value as NutrientKey
+            onDraft({ ...draft, key: next, kind: kindsFor(next).some((k) => k.key === kind) ? kind : 'target' })
+          }}
+        >
           {NUTRIENTS.filter((n) => calories || n.key !== 'calories').map((n) => (
             <option key={n.key} value={n.key}>
               {n.label}
             </option>
           ))}
         </Select>
-        <Select aria-label="At least or at most" value={kind} onChange={(e) => setKind(e.target.value as 'min' | 'max')}>
-          <option value="min">At least</option>
-          <option value="max">At most</option>
+        <Select aria-label="Kind of goal" value={kind} onChange={(e) => onDraft({ ...draft, kind: e.target.value as NutrientGoal['kind'], to: null })}>
+          {kindsFor(key).map((k) => (
+            <option key={k.key} value={k.key}>
+              {k.label}
+            </option>
+          ))}
         </Select>
-        <NumberInput aria-label="Goal amount" placeholder={nutrientInfo(key).unit} value={amount} onChange={setAmount} />
-        <Button look="soft" disabled={amount === null || taken} onClick={() => (onAdd({ key, kind, amount: amount! }), setAmount(null))}>
+        <NumberInput aria-label="Goal amount" placeholder={kind === 'range' ? `From (${unit})` : unit} value={draft.amount} onChange={(amount) => onDraft({ ...draft, amount })} />
+        {kind === 'range' && <NumberInput aria-label="Goal high end" placeholder={`To (${unit})`} value={draft.to ?? null} onChange={(to) => onDraft({ ...draft, to })} />}
+        <Button look="soft" disabled={taken || !draftReady(draft)} onClick={onAdd} className={cx(kind === 'range' && 'col-span-2')}>
           {taken ? 'Already there' : 'Add'}
         </Button>
       </div>

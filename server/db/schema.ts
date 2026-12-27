@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { boolean, check, customType, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
 import type { Amount, FoodData, Nutrients } from '../../shared/nutrition.ts'
-import type { NutrientGoal } from '../../shared/goals.ts'
+import type { NutrientGoal, StageKey } from '../../shared/goals.ts'
 import type { PersonSettings, RecipeItem } from '../../shared/types.ts'
 
 const id = () => uuid('id').primaryKey().defaultRandom()
@@ -81,6 +81,7 @@ export const goals = pgTable('goals', {
   heightCm: doublePrecision('height_cm'),
   activity: text('activity').notNull().default('light'),
   pregnant: boolean('pregnant').notNull().default(false),
+  stage: text('stage').$type<StageKey>(),
   paceLb: doublePrecision('pace_lb').notNull().default(1),
   targetWeightKg: doublePrecision('target_weight_kg'),
   targetDate: date('target_date', { mode: 'string' }),

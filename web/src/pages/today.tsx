@@ -2,6 +2,7 @@ import { AnimatePresence, motion, useMotionValue, useTransform } from 'motion/re
 import { type ReactNode, type TouchEvent, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import type { Meal } from '@shared/config.ts'
+import { dayGoals, goalStatus } from '@shared/goals.ts'
 import { prettyDate } from '@shared/dates.ts'
 import { type Amount, describeAmount, type FoodData, formatNumber, formatNutrient, type NutrientKey, nutrientInfo, nutrientsFor, sumNutrients } from '@shared/nutrition.ts'
 import type { Day, Entry, PlanItem } from '@shared/types.ts'
@@ -107,7 +108,7 @@ function DayBody({ day, mine, stale }: { day: Day; mine?: boolean; stale: unknow
   const waiting = day.entries.some((e) => e.pending)
   // Small wins, once a day each. Never about eating less.
   const water = day.waterMl >= g.waterMl && g.waterMl > 0
-  const protein = g.nutrientGoals.find((x) => x.key === 'protein' && x.kind === 'min')
+  const protein = g.nutrientGoals.find((x) => x.key === 'protein' && x.kind !== 'max')
   const gotProtein = !!protein && (total.protein ?? 0) >= protein.amount
   const allMeals = ['breakfast', 'lunch', 'dinner'].every((m) => day.entries.some((e) => e.meal === m))
   const isToday = day.date === day.today
@@ -210,8 +211,8 @@ function DayBody({ day, mine, stale }: { day: Day; mine?: boolean; stale: unknow
 function Summary({ day, points, calories, unknown, missingCal }: { day: Day; points: number; calories: number; unknown: number; missingCal: number }) {
   const s = useSettings()
   const g = day.goals
-  // Points goals are off while pregnant, so a calorie goal takes the main spot.
-  const mainPoints = s.points && !(day.protected && s.calories && g.dailyCalories !== null)
+  // With only a calorie goal, that one takes the main spot.
+  const mainPoints = s.points && !(s.calories && g.dailyPoints === null && g.dailyCalories !== null)
   const goal = mainPoints ? g.dailyPoints : g.dailyCalories
   const used = mainPoints ? points : calories
   const left = goal === null ? null : goal - used
@@ -272,8 +273,7 @@ const MAIN: NutrientKey[] = ['carbs', 'fat', 'protein', 'fiber', 'sugar', 'sodiu
 function Nutrients({ day, total, missing }: { day: Day; total: ReturnType<typeof sumNutrients>['total']; missing: ReturnType<typeof sumNutrients>['missing'] }) {
   const [all, setAll] = useState(false)
   const s = useSettings()
-  const most = day.goals.dailyCalories
-  const goals = [...(most === null ? [] : [{ key: 'calories' as const, kind: 'max' as const, amount: most }]), ...day.goals.nutrientGoals]
+  const goals = dayGoals(day.goals)
   const keys = [...new Set([...goals.map((g) => g.key), ...MAIN])].filter((k) => k !== 'calories' || s.calories)
   return (
     <Card>
@@ -288,16 +288,18 @@ function Nutrients({ day, total, missing }: { day: Day; total: ReturnType<typeof
           const g = goals.find((x) => x.key === k)
           const v = total[k]
           const n = nutrientInfo(k)
+          const at = g && goalStatus(g, v ?? 0)
           return (
-            <li key={k}>
+            <li key={k} data-nutrient={k}>
               <div className="flex justify-between gap-2 text-[15px]">
                 <span className="font-bold">{n.label.replace('Total ', '').replace('Dietary ', '').replace('Carbohydrate', 'Carbs')}</span>
                 <span className="font-semibold">
                   {day.entries.length ? formatNutrient(k, v) : `0 ${n.unit}`}
-                  {g && <span className="text-dim">{g.kind === 'min' ? ` of ${g.amount}+` : k === 'calories' && day.protected ? ` of ${g.amount}` : ` of ${g.amount} max`}</span>}
+                  {g && <span className="text-dim">{` of ${g.amount}${{ min: '+', max: ' max', target: '', range: ` to ${g.to}` }[g.kind]}`}</span>}
                 </span>
               </div>
-              {g && <Bar value={(v ?? 0) / (g.amount || 1)} color={g.kind === 'min' ? '#19c5ae' : '#ffc23d'} />}
+              {g && at && <Bar value={at.fill} marks={at.marks} color={g.kind === 'max' ? '#ffc23d' : '#19c5ae'} />}
+              {at && (at.over > 0 || at.inRange) && <p className="text-dim text-[13px] font-semibold">{at.inRange ? 'In your range' : `${formatNumber(at.over, k === 'calories' ? 0 : 1)} ${k === 'calories' ? 'calories' : n.unit} over`}</p>}
               {missing[k] > 0 && v !== null && <p className="text-dim text-[13px]">{missing[k]} {missing[k] === 1 ? 'food did' : 'foods did'} not list this</p>}
             </li>
           )

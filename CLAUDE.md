@@ -14,7 +14,7 @@ A free family food and points tracker. One Fastify service serves the API and th
 8. Never use the Weight Watchers or WW name, logo, colors, or text in the app. Points are called "Points" and labeled "estimated".
 9. Never say a food is safe. When nothing matches, say "No match found, always check the label".
 10. Kind wording only. Chip is never sad, angry, or disappointed about food, weight, or going over a goal. No streaks that punish.
-11. No weight targets or calorie cuts for anyone under 18, pregnant, or breastfeeding. The server enforces this.
+11. No weight targets or calorie cuts for anyone under 18. The server enforces this. Pregnant or breastfeeding adults can set any goal, but the app's own suggestion adds the extra calories, never cuts while pregnant, and never goes under 1800.
 12. USDA rows, Open Food Facts rows, and our own rows stay in separate tables. Never blend them (ODbL).
 13. A failed lookup is not "not found". Never save it as not found.
 14. App text is short and plain, and does not use dashes to join words.

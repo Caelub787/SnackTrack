@@ -180,9 +180,10 @@ function FamilyView({ id }: { id: string }) {
 
 export function MemberCard({ m, onOpen }: { m: FamilyMemberCard; onOpen: () => void }) {
   const s = useSettings()
-  const word = s.points ? 'points' : 'calories'
-  const used = s.points ? m.points : m.calories
-  const goal = s.points ? m.dailyPoints : m.dailyCalories
+  const points = s.points && !(s.calories && m.dailyPoints === null && m.dailyCalories !== null)
+  const word = points ? 'points' : 'calories'
+  const used = points ? m.points : m.calories
+  const goal = points ? m.dailyPoints : m.dailyCalories
   const diet = DIETS.find((d) => d.key === m.diet && d.key !== 'none')?.label
   const avoid = [...m.allergens.map(allergenLabel), ...m.customIngredients]
   return (

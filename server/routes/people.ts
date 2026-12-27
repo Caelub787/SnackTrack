@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { LIMITS } from '../../shared/config.ts'
 import { addDays, todayIn, weekStart } from '../../shared/dates.ts'
-import { ageOn, calorieFloor, isProtected } from '../../shared/goals.ts'
+import { ageOn, isProtected } from '../../shared/goals.ts'
 import { emptyNutrients, nutrientsFor, type FoodData, type Nutrients } from '../../shared/nutrition.ts'
 import { calcPoints } from '../../shared/points.ts'
 import type { Day, Entry, Progress } from '../../shared/types.ts'
@@ -131,21 +131,25 @@ export async function peopleRoutes(app: FastifyInstance) {
     const b = parse(goalsInput, req.body)
     const today = todayIn(person.timeZone)
     if (b.birthDate && (b.birthDate > today || ageOn(b.birthDate, today) > 120)) throw badRequest('Please check the birth date.')
-    // "At most" for calories is the same thing as the daily calories, so there is only ever one number.
-    const most = b.nutrientGoals.find((n) => n.key === 'calories' && n.kind === 'max')
+    // Calories in the nutrient list are the same thing as the daily calories, so there is only ever one number.
+    // Only the low end of a range stays in the list.
+    const calories = b.nutrientGoals.filter((n) => n.key === 'calories')
+    const most = calories.find((n) => n.kind !== 'min') ?? (b.dailyCalories === null && !isProtected(b, today) ? calories[0] : undefined)
     if (most) {
-      if (b.dailyCalories === null && (most.amount < 500 || most.amount > 10000)) throw badRequest('Daily calories need to be between 500 and 10000.')
-      b.dailyCalories ??= Math.round(most.amount)
-      b.nutrientGoals = b.nutrientGoals.filter((n) => n !== most)
+      const top = most.kind === 'range' ? most.to! : most.amount
+      if (b.dailyCalories === null && (top < 500 || top > 10000)) throw badRequest('Daily calories need to be between 500 and 10000.')
+      b.dailyCalories ??= Math.round(top)
+      b.nutrientGoals = b.nutrientGoals.flatMap((n) => (n !== most ? [n] : n.kind === 'range' ? [{ key: n.key, kind: 'min' as const, amount: n.amount }] : []))
     }
+    const max = b.dailyCalories
+    if (max !== null) b.nutrientGoals = b.nutrientGoals.filter((n) => n.key !== 'calories' || n.amount < max)
     if (isProtected(b, today)) {
-      const floor = calorieFloor(b, today)
-      if (floor !== null && b.dailyCalories !== null && b.dailyCalories < floor) throw new HttpError(400, 'too_low', `Daily calories need to be ${floor} or more while pregnant or breastfeeding. Please ask your doctor what is right for you.`)
-      if (b.goal === 'lose' || b.targetWeightKg !== null || (floor === null && b.dailyCalories !== null)) throw new HttpError(400, 'protected', floor === null ? 'Weight goals and calorie limits are only for people 18 and older. Please talk to your doctor.' : 'Weight goals are off while pregnant or breastfeeding. Please talk to your doctor.')
+      if (b.goal === 'lose' || b.targetWeightKg !== null || b.dailyCalories !== null) throw new HttpError(400, 'protected', 'Weight goals and calorie limits are only for people 18 and older. Please talk to your doctor.')
       b.dailyPoints = null
       b.weeklyExtraPoints = 0
       b.targetDate = null
     } else if (b.goal === 'lose' && !b.birthDate) throw new HttpError(400, 'need_age', 'Please add your birth date first. Weight loss goals are only for age 18 and up.')
+    if (!b.pregnant) b.stage = null
     await db
       .insert(s.goals)
       .values({ personId: person.id, ...b })

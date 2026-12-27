@@ -1,5 +1,5 @@
 import type { Amount, Food, FoodData, FoodPhoto, Nutrients } from './nutrition.ts'
-import type { ActivityKey, GoalType, NutrientGoal, Sex } from './goals.ts'
+import type { ActivityKey, GoalType, NutrientGoal, Sex, StageKey } from './goals.ts'
 import type { Meal } from './config.ts'
 import type { WarningResult } from './allergens.ts'
 
@@ -54,6 +54,8 @@ export interface Goals {
   heightCm: number | null
   activity: ActivityKey
   pregnant: boolean
+  /** Which part of pregnancy or breastfeeding, for the extra calories. */
+  stage: StageKey | null
   paceLb: number
   targetWeightKg: number | null
   targetDate: string | null

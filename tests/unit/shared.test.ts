@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { checkFood, NO_INFO_TEXT, NONE_FOUND_TEXT } from '../../shared/allergens.ts'
 import { displayBarcode, expandUpcE, normalizeBarcode, normalizeDataBarcode } from '../../shared/barcode.ts'
 import { addDays, isDate, todayIn, weekStart } from '../../shared/dates.ts'
-import { DIET_GOALS, ageOn, isProtected, restingCalories, suggestCalories } from '../../shared/goals.ts'
+import { DIET_GOALS, ageOn, dayGoals, goalStatus, isProtected, restingCalories, suggestCalories } from '../../shared/goals.ts'
 import * as N from '../../shared/nutrition.ts'
 import { calcPoints, suggestPointsBudget } from '../../shared/points.ts'
 import { isZeroByDefault } from '../../shared/produce.ts'
@@ -232,14 +232,37 @@ describe('goals', () => {
     const m = suggestCalories({ ...base, weightKg: 55, age: 70, activity: 'sedentary', paceLb: 2 })
     expect(m).toMatchObject({ ok: true, target: 1500 })
   })
-  it('gives nothing under 18 or when pregnant', () => {
+  it('gives nothing under 18', () => {
     expect(suggestCalories({ ...base, age: 17 }).ok).toBe(false)
-    expect(suggestCalories({ ...base, pregnant: true }).ok).toBe(false)
+  })
+  it('adds what pregnancy and breastfeeding need', () => {
+    const her = { ...base, sex: 'female', goal: 'maintain' } as const
+    const plain = suggestCalories(her) as any
+    for (const [stage, extra] of [['tri1', 0], ['tri2', 340], ['tri3', 450], ['nurse1', 330], ['nurse2', 400]] as const) {
+      const r = suggestCalories({ ...her, stage }) as any
+      expect([r.extra, r.maintain - plain.maintain]).toEqual([extra, extra])
+    }
+    // Never a cut while pregnant, and a gentle one at most while breastfeeding.
+    const tri = suggestCalories({ ...her, stage: 'tri2', goal: 'lose', paceLb: 2 }) as any
+    expect(Math.abs(tri.target - tri.maintain)).toBeLessThanOrEqual(5)
+    expect(suggestCalories({ ...her, stage: 'nurse1', goal: 'lose', paceLb: 2 })).toMatchObject({ paceLb: 1 })
+    expect(suggestCalories({ ...her, weightKg: 45, heightCm: 150, activity: 'sedentary', stage: 'tri1' })).toMatchObject({ target: 1800, floorUsed: true })
+  })
+  it('says how far over a goal a day is', () => {
+    const at = (kind: any, value: number, to?: number) => goalStatus({ key: 'carbs', kind, amount: 100, to }, value)
+    expect(at('max', 150)).toMatchObject({ over: 50, fill: 1, marks: [100 / 150] })
+    expect(at('target', 80)).toMatchObject({ over: 0, fill: 0.8, marks: [] })
+    expect(at('min', 150)).toMatchObject({ over: 0, fill: 1, marks: [] })
+    expect(at('range', 110, 130)).toMatchObject({ over: 0, inRange: true })
+    expect(at('range', 90, 130)).toMatchObject({ over: 0, inRange: false })
+    expect(at('range', 140, 130)).toMatchObject({ over: 10, inRange: false })
+    // Old "at least" and "at most" goals for one nutrient show as a range.
+    expect(dayGoals({ dailyCalories: null, nutrientGoals: [{ key: 'carbs', kind: 'max', amount: 130 }, { key: 'carbs', kind: 'min', amount: 100 }] })).toEqual([{ key: 'carbs', kind: 'range', amount: 100, to: 130 }])
   })
   it('counts birthdays right', () => {
     expect(ageOn('2008-12-27', '2026-12-26')).toBe(17)
     expect(ageOn('2008-12-26', '2026-12-26')).toBe(18)
-    expect(isProtected({ birthDate: null, pregnant: false }, '2026-12-26')).toBe(false)
+    expect(isProtected({ birthDate: null }, '2026-12-26')).toBe(false)
   })
 })
 

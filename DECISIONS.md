@@ -29,7 +29,7 @@ Small choices made while building, and why.
 17. An owner who leaves hands the family to the person who has been in it the longest. If nobody else has a login, the family is removed.
 18. Profiles that a person looks after leave the family with them.
 19. Removing someone turns off all open invite codes, so they cannot rejoin with an old one.
-20. Family never sees birth date, height, sex, or pregnancy, even though goals are shared. If a person has weight goals off for age or pregnancy, family is not told why.
+20. Family never sees birth date, height, sex, or pregnancy, even though goals are shared. If a person has weight goals off for age, family is not told why.
 21. "Let my family log for me" also lets family fix or remove entries in that diary.
 22. Without a Brevo key nobody can confirm an email by link. `npm run admin:verify` does it from your computer.
 
@@ -76,4 +76,7 @@ Small choices made while building, and why.
 57. "Calories at most" under daily nutrient goals is the same number as "Daily calories". There is only one, so the two can never disagree, and the age rules cover both.
 58. iPhones ask for the camera every time it is opened, and a home screen app has no setting to remember the answer. So on iPhones the camera is paused between scans, for up to 5 minutes, and used again. Other phones remember, so there the camera is turned off right after a scan.
 59. The diabetic friendly diet starts with the US label daily values for fiber, added sugar, saturated fat, and sodium. It sets no carb limit, because that is personal and a wrong one could hurt someone who takes insulin. Meals show their carbs, and foods with 10 g or more of added sugar in a serving are pointed out, which is what US labels call high.
-60. Someone who is pregnant or breastfeeding and not under 18 can set daily calories, but not under 1800, so it can never be a cut. Weight goals, points goals, and suggestions stay off. Under 18 cannot set daily calories at all. The server checks this.
+60. Pregnant or breastfeeding adults can set calories, points, and weight goals, because the owner asked for it. The suggestion adds 0, 340, or 450 calories by trimester, and 330 or 400 while breastfeeding. It never cuts while pregnant, stays at 1800 or more, and allows at most 1 pound a week while breastfeeding. A lower typed number is saved, with a note to ask a doctor.
+61. Something typed under "Add a goal" is saved even if Add was not tapped. Calories there are always the daily calories.
+62. A nutrient goal can be a target, a range, at least, or at most. The home page always shows the real amount, how much it is over, and a line on the bar where the goal is. The low end of a calorie range is kept as "calories at least" next to the daily calories, so older copies of the app still work.
+63. The page has a maximum scale of 1, because the owner does not want phones to zoom in when someone types. On Android this also turns off pinch to zoom.

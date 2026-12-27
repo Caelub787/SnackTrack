@@ -277,7 +277,7 @@ function PlanWeek() {
           <Stagger className="grid items-start gap-4 lg:grid-cols-2">
             {Array.from({ length: 7 }, (_, i) => addDays(from, i)).map((d) => {
               const items = plan.items.filter((i) => i.date === d).map((i) => (sent.has(i.id) ? { ...i, done: true } : i))
-              const goal = s.points ? plan.dailyPoints && `${plan.dailyPoints} points` : plan.dailyCalories && `${plan.dailyCalories} calories`
+              const goal = s.points && plan.dailyPoints ? `${plan.dailyPoints} points` : s.calories && plan.dailyCalories && `${plan.dailyCalories} calories`
               const open_ = items.filter((i) => !i.done)
               return (
                 <Item key={d}>
