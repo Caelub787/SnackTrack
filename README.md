@@ -139,6 +139,23 @@ This uses Cloudflare Workers AI on their free plan. No card is needed. When the 
 
 The **Meal photo** button shows up on the home page once both are set. Photos are sent to Cloudflare to be read. The app does not save them.
 
+## Google Health and Fitbit (optional)
+
+People can connect their own Google Health account to see steps, sleep, calories burned, and more. Fitbits, Pixel watches, and phones all put their data there.
+
+1. Open [Google Cloud](https://console.cloud.google.com) and make a new project. Do not turn on billing and do not start the free trial. If Google insists on a card, stop there and leave this off.
+2. Search for **Google Health API** at the top and press **Enable**.
+3. Search for **Google Auth Platform** and press **Get started**. Fill in the app name and your email, and pick **External**.
+4. Under **Branding**, add your app's address as the home page and `https://YOUR-APP.onrender.com/privacy` as the privacy page.
+5. Under **Data Access**, add the three Google Health scopes that end in `activity_and_fitness.readonly`, `health_metrics_and_measurements.readonly`, and `sleep.readonly`.
+6. Under **Clients**, make a client of the type **Web application**. For **Authorized redirect URIs** use `https://YOUR-APP.onrender.com/api/google/callback`, with your own address.
+7. In Render, open the app, then **Environment**. Add the client's ID as `GOOGLE_CLIENT_ID` and its secret as `GOOGLE_CLIENT_SECRET`, and save.
+8. Under **Audience**, either add each person's email as a test user, or press **Publish app**. While it is in testing, people have to connect again every 7 days.
+
+Google shows a warning that it has not checked the app, and only up to 100 people can connect. Going past that needs a paid review, so do not apply for it.
+
+The health numbers are never saved. Only the key to read them is, and it is locked with `SESSION_SECRET`. If that changes, people have to connect again.
+
 ## Where the food data comes from
 
 * [USDA FoodData Central](https://fdc.nal.usda.gov), public domain

@@ -1,10 +1,11 @@
-import { and, eq, ne } from 'drizzle-orm'
+import { and, eq, ne, or } from 'drizzle-orm'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { APP_NAME } from '../../shared/config.ts'
 import type { Me } from '../../shared/types.ts'
 import { db, schema as s } from '../db/index.ts'
-import { aiReady, emailReady, env } from '../env.ts'
+import { aiReady, emailReady, env, googleReady } from '../env.ts'
+import { disconnect } from '../health/google.ts'
 import { toPerson } from '../lib/access.ts'
 import * as A from '../lib/auth.ts'
 import { csrfFor } from '../lib/crypto.ts'
@@ -137,6 +138,7 @@ export async function authRoutes(app: FastifyInstance) {
     const managed = await db.select().from(s.people).where(eq(s.people.managedBy, u.id)).orderBy(s.people.createdAt)
     return {
       aiReady: aiReady(),
+      googleReady: googleReady(),
       user: { id: u.id, email: u.email, verified: u.verified, isAdmin: u.isAdmin },
       csrf: csrfFor(u.sessionId),
       person: toPerson(rows[0]!, u),
@@ -190,6 +192,8 @@ export async function authRoutes(app: FastifyInstance) {
     const b = parse(z.object({ password: z.string().max(200) }), req.body)
     const [row] = await db.select({ h: s.users.passwordHash }).from(s.users).where(eq(s.users.id, u.id))
     if (!(await A.checkPassword(row?.h, b.password))) throw badRequest('That password is not right.')
+    const mine = await db.select({ id: s.people.id }).from(s.people).where(or(eq(s.people.userId, u.id), eq(s.people.managedBy, u.id)))
+    await disconnect(mine.map((p) => p.id))
     await db.transaction(async (tx) => {
       await leaveAllFamilies(tx, u.id)
       // Shared products stay. The database clears this person's id from them.

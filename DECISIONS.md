@@ -82,3 +82,5 @@ Small choices made while building, and why.
 63. The page has a maximum scale of 1, because the owner does not want phones to zoom in when someone types. On Android this also turns off pinch to zoom.
 64. The home page shows every goal as a ring, up to 8, and as a tile with a bar. The 8 colors were checked for colorblind people in light and dark. A color is saved by itself, so picking one never saves half finished goals.
 65. The middle tab is Add. It picks the meal first and then how to add. Scan is one tap further, and still on the home page.
+66. Google Health is read only when someone opens the app, and kept in the server's memory for 5 minutes. The numbers never go in the database, on the phone's storage, or to family. The old Fitbit API is gone, and Fitbit data comes through Google Health now. The app stays unverified at Google, which is free and allows up to 100 people. From what other developers report, the paid review is only needed above that.
+67. Calories burned never changes goals or adds food back. It is an estimate, and it is only shown.

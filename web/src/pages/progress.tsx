@@ -7,9 +7,9 @@ import { formatNumber } from '@shared/nutrition.ts'
 import type { Progress as Data } from '@shared/types.ts'
 import { errorText, get, put } from '../api.ts'
 import { TimeChart } from '../chart.tsx'
-import { todayIn, useActive, useRefresh, useSettings } from '../data.ts'
+import { todayIn, useActive, useMe, useRefresh, useSettings } from '../data.ts'
 import { DatePicker } from '../food.tsx'
-import { Alert, Button, Card, Choice, Empty, Field, H2, Item, Load, NumberInput, Page, party, Sheet, Stagger, toast } from '../ui.tsx'
+import { Alert, Button, Card, Choice, Empty, Field, H2, Item, LinkButton, Load, NumberInput, Page, party, Sheet, Stagger, toast } from '../ui.tsx'
 
 export function Progress() {
   const id = useParams().id
@@ -18,8 +18,14 @@ export function Progress() {
   const personId = id ?? me.id
   const q = useQuery<Data>({ queryKey: ['progress', personId, days], placeholderData: (d) => (d?.person.id === personId ? d : undefined), queryFn: () => get(`/api/people/${personId}/progress?days=${days}`) })
   const nav = useNavigate()
+  const { googleReady } = useMe()
   return (
     <Page wide title={q.data && q.data.person.id !== me.id ? `${q.data.person.name}'s progress` : 'Progress'} back={id ? () => nav(-1) : undefined}>
+      {googleReady && !id && (
+        <LinkButton to="/health" look="soft" icon="heart" small className="mb-4">
+          Health from Google and Fitbit
+        </LinkButton>
+      )}
       <div className="mb-4 max-w-md">
         <Choice label="How far back" value={days} onChange={setDays} options={[{ key: '14', label: '2 weeks' }, { key: '30', label: '30 days' }, { key: '90', label: '90 days' }, { key: '365', label: 'Year' }]} />
       </div>

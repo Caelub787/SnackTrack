@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { createServer, type IncomingMessage } from 'node:http'
 import { buildApp } from '../server/app.ts'
 import { env } from '../server/env.ts'
+import { clearHealthMemory } from '../server/health/google.ts'
 import { offPhotos, offReads, offSearches } from '../server/food/off.ts'
 import { clearAllLimits } from '../server/lib/limits.ts'
 import { checkDigit } from '../shared/barcode.ts'
@@ -93,6 +94,39 @@ export const aiSays = (foods: unknown) => ({ success: true, errors: [], result: 
 
 type Reply = { status?: number; json?: unknown; hang?: boolean }
 /** A small stand in for Open Food Facts, USDA and Brevo. */
+export interface GoogleCall {
+  url: string
+  auth?: string
+  body: string
+}
+const SCOPE = 'https://www.googleapis.com/auth/googlehealth.'
+export const googleScopes = ['activity_and_fitness', 'health_metrics_and_measurements', 'sleep'].map((x) => `${SCOPE}${x}.readonly`).join(' ')
+/** Answers in the shape that Google's own description of the API gives. Values are for the last day asked for, and the day before. */
+export function googleSays(c: GoogleCall): Reply {
+  if (c.url === '/token') return { json: { access_token: 'access-1', expires_in: 3599, scope: googleScopes, token_type: 'Bearer', ...(c.body.includes('authorization_code') ? { refresh_token: 'refresh-secret' } : {}) } }
+  if (c.url === '/revoke') return { json: {} }
+  const type = c.url.match(/dataTypes\/([a-z-]+)/)![1]!
+  const day = (iso: string) => ({ date: { year: Number(iso.slice(0, 4)), month: Number(iso.slice(5, 7)), day: Number(iso.slice(8, 10)) } })
+  if (c.url.includes(':dailyRollUp')) {
+    const e = JSON.parse(c.body).range.end.date
+    const end = new Date(Date.UTC(e.year, e.month - 1, e.day))
+    const ago = (n: number) => day(new Date(end.getTime() - n * 864e5).toISOString())
+    const value = (n: number): object | undefined =>
+      ({
+        steps: { steps: { countSum: String(6000 + n) } },
+        'total-calories': { totalCalories: { kcalSum: 1850.4 } },
+        'active-energy-burned': { activeEnergyBurned: { kcalSum: 420 } },
+        'active-zone-minutes': { activeZoneMinutes: { sumInFatBurnHeartZone: '20', sumInCardioHeartZone: '12' } },
+        distance: { distance: { millimetersSum: '4828032' } },
+      })[type]
+    return { json: { rollupDataPoints: [2, 1].flatMap((n) => (value(n) ? { civilStartTime: ago(n), civilEndTime: ago(n - 1), ...value(n) } : [])) } }
+  }
+  const end = c.url.match(/< "([\d-]+)"/)![1]!
+  const today = new Date(Date.parse(end) - 864e5).toISOString()
+  if (type === 'sleep') return { json: { dataPoints: ['400', '20'].map((minutesAsleep) => ({ sleep: { interval: { civilEndTime: day(today) }, summary: { minutesAsleep } } })) } }
+  return { json: { dataPoints: [{ dailyRestingHeartRate: { date: day(today).date, beatsPerMinute: '61' } }] } }
+}
+
 export async function fakeServices() {
   const state = {
     off: (_: IncomingMessage): Reply => ({ status: 404, json: { status: 'failure', result: { id: 'product_not_found' } } }),
@@ -102,6 +136,8 @@ export async function fakeServices() {
     aiCalls: [] as any[],
     offCalls: [] as IncomingMessage[],
     usdaCalls: 0,
+    google: googleSays as (r: GoogleCall) => Reply,
+    googleCalls: [] as GoogleCall[],
   }
   const server = createServer(async (req, res) => {
     let r: Reply
@@ -114,6 +150,16 @@ export async function fakeServices() {
       const call = { url: req.url, key: req.headers.authorization, body: JSON.parse(body) }
       state.aiCalls.push(call)
       r = state.ai(call)
+    } else if (req.url!.startsWith('/google/auth')) {
+      // The page where a person says yes.
+      const q = new URL(req.url!, 'http://x').searchParams
+      return void res.writeHead(302, { location: `${q.get('redirect_uri')}?${new URLSearchParams({ state: q.get('state')!, code: 'good-code' })}` }).end()
+    } else if (req.url!.startsWith('/google')) {
+      let body = ''
+      for await (const c of req) body += c
+      const call = { url: decodeURIComponent(req.url!.slice(7).replaceAll('+', ' ')), auth: req.headers.authorization, body }
+      state.googleCalls.push(call)
+      r = state.google(call)
     } else if (req.url!.startsWith('/brevo')) {
       let body = ''
       for await (const c of req) body += c
@@ -132,6 +178,8 @@ export async function fakeServices() {
   env.usdaUrl = `${base}/usda`
   env.brevoUrl = `${base}/brevo`
   env.aiUrl = `${base}/ai`
+  env.googleAuthUrl = `${base}/google/auth`
+  env.googleTokenUrl = env.googleHealthUrl = `${base}/google`
   return {
     state,
     reset() {
@@ -140,6 +188,9 @@ export async function fakeServices() {
       offPhotos.reset()
       state.offCalls = []
       state.usdaCalls = 0
+      clearHealthMemory()
+      state.google = googleSays
+      state.googleCalls = []
       state.aiCalls = []
       state.ai = () => ({ json: aiSays([]) })
       state.off = () => ({ status: 404, json: { status: 'failure', result: { id: 'product_not_found' } } })

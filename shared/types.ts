@@ -79,6 +79,8 @@ export interface Me {
   emailReady: boolean
   /** Reading photos of meals is set up. */
   aiReady: boolean
+  /** Connecting Google Health is set up. */
+  googleReady: boolean
 }
 
 /** One food the AI saw in a photo. The numbers come from `foods`, never from the AI. */

@@ -4,7 +4,7 @@ import pg from 'pg'
 const port = Number(process.env.E2E_PORT ?? 4173)
 const url = process.env.E2E_DATABASE_URL ?? 'postgres://postgres@localhost:5544/snacktrack_e2e'
 if (!/e2e/.test(new URL(url).pathname)) throw new Error('E2E_DATABASE_URL must have "e2e" in the database name, because it gets wiped.')
-Object.assign(process.env, { DATABASE_URL: url, SESSION_SECRET: 'e2e-secret-e2e-secret', APP_URL: `http://localhost:${port}`, ADMIN_EMAIL: 'admin@example.com', USDA_API_KEY: 'test', BREVO_API_KEY: '', EMAIL_FROM: '', CLOUDFLARE_ACCOUNT_ID: 'test', CLOUDFLARE_API_TOKEN: 'test' })
+Object.assign(process.env, { DATABASE_URL: url, SESSION_SECRET: 'e2e-secret-e2e-secret', APP_URL: `http://localhost:${port}`, ADMIN_EMAIL: 'admin@example.com', USDA_API_KEY: 'test', BREVO_API_KEY: '', GOOGLE_CLIENT_ID: 'test-client', GOOGLE_CLIENT_SECRET: 'test-secret', EMAIL_FROM: '', CLOUDFLARE_ACCOUNT_ID: 'test', CLOUDFLARE_API_TOKEN: 'test' })
 
 const c = new pg.Client(url)
 await c.connect()

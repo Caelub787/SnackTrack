@@ -9,6 +9,7 @@ import { calcPoints } from '../../shared/points.ts'
 import type { Day, Entry, Progress } from '../../shared/types.ts'
 import { db, schema as s } from '../db/index.ts'
 import { getAccess, loadGoals, requireFamily, requireLog, requireManage, toPerson, viewGoals } from '../lib/access.ts'
+import { disconnect } from '../health/google.ts'
 import { photosForRefs } from '../food/photos.ts'
 import { requireUser } from '../lib/auth.ts'
 import { planFor } from './plans.ts'
@@ -113,6 +114,7 @@ export async function peopleRoutes(app: FastifyInstance) {
     const u = requireUser(req)
     const { person } = await requireManage(u, parse(idParam, req.params).id)
     if (person.userId) throw badRequest('Use Delete account for your own profile.')
+    await disconnect([person.id])
     await db.delete(s.people).where(eq(s.people.id, person.id))
     return { ok: true }
   })

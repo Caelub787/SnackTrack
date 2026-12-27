@@ -73,6 +73,16 @@ export const personPhotos = pgTable('person_photos', {
   image: bytea('image').notNull(),
 })
 
+/** A Google Health connection. The token is locked, and the health numbers are never saved. */
+export const healthLinks = pgTable('health_links', {
+  personId: uuid('person_id').primaryKey().references(() => people.id, { onDelete: 'cascade' }),
+  refreshToken: text('refresh_token').notNull(),
+  scopes: jsonb('scopes').$type<string[]>().notNull(),
+  /** Google ended it, so the person has to sign in again. */
+  ended: boolean('ended').notNull().default(false),
+  connectedAt: timestamp('connected_at', { withTimezone: true }).notNull().defaultNow(),
+})
+
 export const goals = pgTable('goals', {
   personId: uuid('person_id').primaryKey().references(() => people.id, { onDelete: 'cascade' }),
   goal: text('goal').$type<'lose' | 'maintain' | 'gain'>().notNull().default('maintain'),

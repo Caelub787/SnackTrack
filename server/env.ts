@@ -23,11 +23,17 @@ export const env = {
   emailFrom: opt('EMAIL_FROM'),
   aiAccount: cleanKey(opt('CLOUDFLARE_ACCOUNT_ID')),
   aiToken: cleanKey(opt('CLOUDFLARE_API_TOKEN')),
+  googleId: cleanKey(opt('GOOGLE_CLIENT_ID')),
+  googleSecret: cleanKey(opt('GOOGLE_CLIENT_SECRET')),
   /** Only tests change these. */
   offUrl: opt('OFF_BASE_URL') ?? 'https://world.openfoodfacts.org',
   usdaUrl: opt('USDA_BASE_URL') ?? 'https://api.nal.usda.gov/fdc/v1',
   brevoUrl: opt('BREVO_BASE_URL') ?? 'https://api.brevo.com/v3',
   aiUrl: opt('AI_BASE_URL') ?? 'https://api.cloudflare.com/client/v4',
+  googleAuthUrl: opt('GOOGLE_AUTH_URL') ?? 'https://accounts.google.com/o/oauth2/v2/auth',
+  googleTokenUrl: opt('GOOGLE_TOKEN_URL') ?? 'https://oauth2.googleapis.com',
+  googleHealthUrl: opt('GOOGLE_HEALTH_URL') ?? 'https://health.googleapis.com',
 }
 export const emailReady = () => !!(env.brevoKey && env.emailFrom)
 export const aiReady = () => !!(env.aiAccount && env.aiToken)
+export const googleReady = () => !!(env.googleId && env.googleSecret)

@@ -16,6 +16,7 @@ import { clientIp } from './lib/limits.ts'
 import { authRoutes } from './routes/auth.ts'
 import { familyRoutes } from './routes/families.ts'
 import { foodRoutes } from './routes/foods.ts'
+import { healthRoutes } from './routes/health.ts'
 import { peopleRoutes } from './routes/people.ts'
 import { photoRoutes } from './routes/photos.ts'
 import { planRoutes } from './routes/plans.ts'
@@ -99,6 +100,7 @@ export async function buildApp(opts: { webDir?: string; quiet?: boolean } = {}) 
   await app.register(foodRoutes)
   await app.register(photoRoutes)
   await app.register(planRoutes)
+  await app.register(healthRoutes)
   await app.register(adminRoutes)
 
   const web = opts.webDir ?? path.resolve('dist/web')

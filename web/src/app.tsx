@@ -21,6 +21,8 @@ import { Family, Join, PersonPage } from './pages/family.tsx'
 import { GoalsPage } from './pages/goals.tsx'
 import { Groceries, PlanPage } from './pages/plan.tsx'
 import { Product } from './pages/product.tsx'
+import { HealthPage } from './pages/health.tsx'
+import { Privacy } from './pages/privacy.tsx'
 import { LogPage } from './pages/log.tsx'
 import { PlatePage } from './pages/plate.tsx'
 import { QuickAdd } from './pages/quick.tsx'
@@ -77,9 +79,11 @@ export function App() {
           <Route path="/forgot" element={<Forgot />} />
         </Route>
         <Route path="/chip" element={<Suspense fallback={<Loading />}><ChipPage /></Suspense>} />
+        <Route path="/privacy" element={<Privacy />} />
         <Route element={<Shell />}>
           <Route index element={<Today />} />
           <Route path="search" element={<Search />} />
+          <Route path="health" element={<HealthPage />} />
           <Route path="log" element={<LogPage />} />
           <Route path="scan" element={<Scan />} />
           <Route path="quick" element={<QuickAdd />} />

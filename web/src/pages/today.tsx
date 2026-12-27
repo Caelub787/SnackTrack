@@ -17,6 +17,7 @@ import { Icon } from '../icons.tsx'
 import { spring, time } from '../motion.ts'
 import { unqueue } from '../offline.ts'
 import { buzz, pop } from '../sound.ts'
+import { HealthCard } from './health.tsx'
 import { addPlanned, PlanItemSheet, PlannedRow } from './plan.tsx'
 import { RingCenter, ringItems, Rings, RingTiles, standing, top } from '../rings.tsx'
 import { Alert, Avatar, Bar, Button, Card, cx, Empty, ErrorState, Field, H2, IconButton, Item, LinkButton, Loading, NumberInput, Page, partyOnce, Roll, Sheet, Stagger, toast } from '../ui.tsx'
@@ -159,6 +160,11 @@ function DayBody({ day, mine, stale }: { day: Day; mine?: boolean; stale: unknow
           <Item className="order-2 lg:order-none">
             <Water day={day} units={s.units} />
           </Item>
+          {mine && me.googleReady && day.access.manage && (
+            <Item className="order-2 empty:hidden lg:order-none">
+              <HealthCard personId={day.person.id} date={day.date} />
+            </Item>
+          )}
           <Item className="order-2 lg:order-none">
             <Nutrients day={day} total={total} missing={missing} />
           </Item>
