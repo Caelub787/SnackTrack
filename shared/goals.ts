@@ -1,3 +1,4 @@
+import type { MoveKey } from './health.ts'
 import type { NutrientKey } from './nutrition.ts'
 import { nutrientInfo } from './nutrition.ts'
 
@@ -39,9 +40,9 @@ export function dayGoals(g: { dailyCalories: number | null; nutrientGoals: Nutri
 /** In this order, colors next to each other are easy to tell apart, also for people who are colorblind. */
 export const RING_COLORS = ['teal', 'orange', 'blue', 'yellow', 'pink', 'green', 'purple', 'red'] as const
 export type RingColor = (typeof RING_COLORS)[number]
-export type RingKey = 'points' | 'water' | NutrientKey
+export type RingKey = 'points' | 'water' | MoveKey | NutrientKey
 export type GoalColors = Partial<Record<RingKey, RingColor>>
-const FIRST_COLORS: GoalColors = { points: 'teal', calories: 'orange', water: 'blue', carbs: 'yellow', protein: 'pink', fiber: 'green', fat: 'purple', sugar: 'red' }
+const FIRST_COLORS: GoalColors = { points: 'teal', calories: 'orange', water: 'blue', carbs: 'yellow', protein: 'pink', fiber: 'green', fat: 'purple', sugar: 'red', steps: 'green', active: 'red', zoneMinutes: 'pink', sleepMinutes: 'purple' }
 /** A color for each goal: the one the person picked, then its usual one, then one that is still free. */
 export function ringColors(keys: RingKey[], picked: GoalColors = {}): GoalColors {
   const out: GoalColors = {}
@@ -184,16 +185,21 @@ export interface TargetInput {
   /** Pounds a week, always positive. */
   paceLb?: number
   stage?: StageKey | null
+  /** What a watch says this person usually burns in a day. Used in place of the activity guess when it makes sense. */
+  burned?: number | null
 }
 export type TargetResult =
-  | { ok: true; /** Includes `extra`. */ maintain: number; extra: number; target: number; paceLb: number; floorUsed: boolean }
+  | { ok: true; /** Includes `extra`. */ maintain: number; /** The watch was used. */ fromWatch: boolean; extra: number; target: number; paceLb: number; floorUsed: boolean }
   | { ok: false; reason: 'protected' }
 
 export function suggestCalories(i: TargetInput): TargetResult {
   if (i.age < 18) return { ok: false, reason: 'protected' }
   const factor = ACTIVITY.find((a) => a.key === i.activity)!.factor
   const extra = STAGES.find((s) => s.key === i.stage)?.extra ?? 0
-  const maintain = restingCalories(i.weightKg, i.heightCm, i.age, i.sex) * factor + extra
+  const resting = restingCalories(i.weightKg, i.heightCm, i.age, i.sex)
+  // A number far from what a body can use means that the watch was off, or the weight here is old.
+  const fromWatch = !!i.burned && i.burned >= resting && i.burned <= resting * 2.5
+  const maintain = (fromWatch ? i.burned! : resting * factor) + extra
   // While pregnant the extra calories already cover the healthy gain, so nothing is cut or added on top.
   const pregnant = !!i.stage?.startsWith('tri')
   const most = i.stage && i.goal === 'lose' ? NURSING_LOSS_LB_WEEK : MAX_LOSS_LB_WEEK
@@ -202,7 +208,7 @@ export function suggestCalories(i: TargetInput): TargetResult {
   const wanted = maintain + change
   const floor = Math.max(CALORIE_FLOOR[i.sex], i.stage ? STAGE_FLOOR : 0)
   const target = Math.max(floor, Math.round(wanted / 10) * 10)
-  return { ok: true, maintain: Math.round(maintain), extra, target, paceLb: pace, floorUsed: wanted < floor }
+  return { ok: true, maintain: Math.round(maintain), fromWatch, extra, target, paceLb: pace, floorUsed: wanted < floor }
 }
 
 export function goalText(g: NutrientGoal): string {

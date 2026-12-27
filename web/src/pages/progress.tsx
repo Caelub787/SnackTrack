@@ -3,11 +3,13 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { prettyDate, weekStart } from '@shared/dates.ts'
 import { DOCTOR_TEXT, kgToLb, lbToKg } from '@shared/goals.ts'
+import { eatenAndBurned, type HealthReport } from '@shared/health.ts'
 import { formatNumber } from '@shared/nutrition.ts'
 import type { Progress as Data } from '@shared/types.ts'
 import { errorText, get, put } from '../api.ts'
 import { TimeChart } from '../chart.tsx'
 import { todayIn, useActive, useMe, useRefresh, useSettings } from '../data.ts'
+import { useHealth } from './health.tsx'
 import { DatePicker } from '../food.tsx'
 import { Alert, Button, Card, Choice, Empty, Field, H2, Item, LinkButton, Load, NumberInput, Page, party, Sheet, Stagger, toast } from '../ui.tsx'
 
@@ -37,6 +39,10 @@ export function Progress() {
 function Body({ d, mine }: { d: Data; mine: boolean }) {
   const s = useSettings()
   const [add, setAdd] = useState(false)
+  const active = useActive()
+  const { googleReady } = useMe()
+  const health = useHealth(d.person.id, googleReady && mine && d.person.id === active.id).data
+  const both = health?.state === 'on' && !d.protected ? eatenAndBurned(d.days, health.days) : null
   const us = s.units === 'us'
   const show = (kg: number) => (us ? kgToLb(kg) : kg)
   const unit = us ? 'lb' : 'kg'
@@ -76,6 +82,7 @@ function Body({ d, mine }: { d: Data; mine: boolean }) {
                 </Button>
               )}
             </div>
+            {health?.state === 'on' && <GoogleWeight d={d} health={health} />}
             {weights.length ? (
               <div className="mt-3">
                 <TimeChart kind="line" title="Weight" unit={unit} digits={1} points={weights.map((w) => ({ date: w.date, value: show(w.kg) }))} goal={target ? { value: show(target), label: 'Target' } : null} />
@@ -125,6 +132,42 @@ function Body({ d, mine }: { d: Data; mine: boolean }) {
               </Card>
             </Item>
           )}
+          {both && s.calories && both.list.length > 0 && (
+            <Item className="lg:col-span-2">
+              <Card data-both>
+                <H2>Eaten and burned</H2>
+                <p className="text-dim mb-3 text-[14px] font-semibold">Full days from the last 2 weeks that have food logged. Both numbers are estimates.</p>
+                <div className="mb-2 grid grid-cols-2 gap-2">
+                  {[['Eaten a day', both.eaten!], ['Burned a day', both.burned!]].map(([label, v]) => (
+                    <div key={label} className="bg-soft/60 rounded-2xl p-3">
+                      <span className="text-dim block text-[14px] font-bold">{label}</span>
+                      <b className="num text-[21px]">{Math.round(v as number).toLocaleString('en-US')}</b> <span className="text-dim text-[14px] font-semibold">cal</span>
+                    </div>
+                  ))}
+                </div>
+                <table className="w-full">
+                  <thead>
+                    <tr className="text-dim text-left text-[14px]">
+                      <th className="py-1">Day</th>
+                      <th className="text-right">Eaten</th>
+                      <th className="text-right">Burned</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...both.list].reverse().slice(0, 7).map((x) => (
+                      <tr key={x.date} className="border-line border-t-2 font-bold tabular-nums">
+                        <th scope="row" className="py-2 text-left">
+                          {prettyDate(x.date, d.days.at(-1)!.date)}
+                        </th>
+                        <td className="text-right">{Math.round(x.eaten).toLocaleString('en-US')}</td>
+                        <td className="text-right">{Math.round(x.burned).toLocaleString('en-US')}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </Card>
+            </Item>
+          )}
           <Item className="lg:col-span-2">
             <Card>
               <H2>Weekly averages</H2>
@@ -157,6 +200,40 @@ function Body({ d, mine }: { d: Data; mine: boolean }) {
       )}
       <WeightSheet open={add} onClose={() => setAdd(false)} d={d} />
     </Stagger>
+  )
+}
+
+/** Offers the newest weight from a smart scale. Nothing is saved until the person taps it. */
+function GoogleWeight({ d, health }: { d: Data; health: HealthReport }) {
+  const s = useSettings()
+  const refresh = useRefresh()
+  const [busy, setBusy] = useState(false)
+  const last = [...health.days].reverse().find((x) => x.weightKg !== null)
+  if (!last || d.weights?.some((w) => w.date >= last.date)) return null
+  const us = s.units === 'us'
+  return (
+    <div className="bg-soft/60 mt-3 flex items-center gap-3 rounded-2xl p-3">
+      <p className="min-w-0 flex-1 font-semibold">
+        Google Health has {formatNumber(us ? kgToLb(last.weightKg!) : last.weightKg!, 1)} {us ? 'lb' : 'kg'} from {prettyDate(last.date, health.days.at(-1)!.date).toLowerCase() === 'today' ? 'today' : prettyDate(last.date)}.
+      </p>
+      <Button
+        small
+        busy={busy}
+        onClick={async () => {
+          setBusy(true)
+          try {
+            await put(`/api/people/${d.person.id}/weight/${last.date}`, { kg: last.weightKg })
+            await refresh('progress', 'day', 'goals')
+            toast('Weight saved.')
+          } catch (e) {
+            toast(errorText(e))
+          }
+          setBusy(false)
+        }}
+      >
+        Save it
+      </Button>
+    </div>
   )
 }
 

@@ -57,6 +57,32 @@ describe('Google Health', () => {
     expect(fake.state.googleCalls).toHaveLength(n)
     expect(JSON.stringify(await c.ok(c.get('/api/export')))).not.toContain(saved.refreshToken)
   })
+  it('reads workouts, and says when they could not be read', async () => {
+    const c = await signUp(app)
+    const url = `/api/people/${c.personId}/health`
+    await connect(c)
+    const r = await c.ok(c.get(url))
+    expect(r.workouts).toEqual([{ date: r.days.at(-1).date, name: 'Walk', minutes: 31, calories: 140.2 }])
+    fake.state.google = (x) => (x.url.includes('/exercise/') ? { status: 500 } : googleSays(x))
+    expect(await c.ok(c.get(`${url}?fresh=1`))).toMatchObject({ workouts: null, failed: [] })
+  })
+  it('saves goals for moving, hides them from family, and keeps burning goals away from kids', async () => {
+    const [a, b] = [await signUp(app), await signUp(app)]
+    await makeFamily(a, b)
+    const moveGoals = { steps: 8000, active: 300, sleepMinutes: 480, extra: 'all' }
+    const at = (id: string) => `/api/people/${id}/goals`
+    const save = async (id: string, x: object) => a.put(at(id), { ...(await a.ok(a.get(at(id)))).goals, ...x })
+    expect((await save(a.personId, { moveGoals })).body.goals.moveGoals).toEqual(moveGoals)
+    expect((await a.put(`/api/people/${a.personId}/goal-colors`, { key: 'steps', color: 'red' })).status).toBe(200)
+    // An older copy of the app does not send them, and must not wipe them.
+    expect((await save(a.personId, { moveGoals: undefined })).body.goals.moveGoals).toEqual(moveGoals)
+    expect((await save(a.personId, { moveGoals: { sleepMinutes: 5000 } })).status).toBe(400)
+    expect((await b.ok(b.get(at(a.personId)))).goals.moveGoals).toEqual({})
+    const today = (await a.ok(a.get(`/api/people/${a.personId}/day/2026-01-05`))).today
+    expect((await b.ok(b.get(`/api/people/${a.personId}/day/${today}`))).goals.moveGoals).toEqual({})
+    const kid = await a.ok(a.post('/api/people', { name: 'Kit', birthDate: `${new Date().getFullYear() - 10}-01-01`, timeZone: 'America/New_York' }))
+    expect((await save(kid.id, { moveGoals })).body.goals.moveGoals).toEqual({ steps: 8000, active: null, sleepMinutes: 480, extra: 'off' })
+  })
   it('is private, even from family who can see everything else', async () => {
     const [a, b, stranger] = [await signUp(app), await signUp(app), await signUp(app)]
     await makeFamily(a, b)

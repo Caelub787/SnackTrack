@@ -17,7 +17,7 @@ export function Privacy() {
       <Card className="grid gap-2">
         <H2>Google Health and Fitbit</H2>
         <p>Connecting is your choice. If you do, the app reads your steps, distance, calories burned, active minutes, sleep, resting heart rate, and weight, and shows them to you. It can only read them. It never changes them.</p>
-        <p>Those numbers are not saved in our database, are not shown to your family, and are never sold, used for ads, or given to anyone else. The app keeps one locked key so that it can ask Google for the newest numbers when you open it.</p>
+        <p>Those numbers are not saved in our database, except a weight when you tap Save on it, which then joins your other weights here. Your health numbers are not shown to your family, and are never sold, used for ads, or given to anyone else. The app keeps one locked key so that it can ask Google for the newest numbers when you open it.</p>
         <p>Press Disconnect on the Health page to end this. The key is deleted right away. You can also remove the app from your Google account.</p>
         <p>
           {APP_NAME}'s use of information received from Google APIs will adhere to the{' '}

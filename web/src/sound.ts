@@ -46,6 +46,7 @@ export function pop() {
 }
 export function buzz(ms: number | number[] = 12) {
   try {
-    navigator.vibrate?.(ms)
+    // Browsers refuse this until the page has been touched.
+    if (navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(ms)
   } catch {}
 }

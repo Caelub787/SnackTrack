@@ -1,4 +1,5 @@
 import { dayGoals, goalStatus, type NutrientGoal, RING_COLORS, type RingColor, ringColors, type RingKey } from '@shared/goals.ts'
+import type { HealthDay, MoveKey } from '@shared/health.ts'
 import { formatNumber, nutrientInfo, sumNutrients } from '@shared/nutrition.ts'
 import type { Day } from '@shared/types.ts'
 import { AnimatePresence, motion } from 'motion/react'
@@ -20,10 +21,19 @@ export interface RingItem {
   picked: RingColor
 }
 const OZ = 29.5735
+/** The numbers from Google Health for that day, when it is connected. */
+export type DayWithHealth = Day & { health?: HealthDay; /** Added to today's food goals for moving past the goal. */ earned?: { calories: number; points: number } }
+const MOVES: { key: MoveKey; label: string; unit: string; digits: number; by: number }[] = [
+  { key: 'steps', label: 'Steps', unit: 'steps', digits: 0, by: 1 },
+  { key: 'active', label: 'Active calories', unit: 'cal', digits: 0, by: 1 },
+  { key: 'zoneMinutes', label: 'Active minutes', unit: 'min', digits: 0, by: 1 },
+  { key: 'sleepMinutes', label: 'Sleep', unit: 'hours', digits: 1, by: 60 },
+]
+export const isMove = (k: RingKey) => MOVES.some((m) => m.key === k)
 export const top = (g: NutrientGoal) => (g.kind === 'range' ? (g.to ?? g.amount) : g.amount)
 
 /** Every goal of a day, in ring order from the outside in. */
-export function ringItems(day: Pick<Day, 'entries' | 'waterMl' | 'goals'>, show: { points: boolean; calories: boolean; units: 'us' | 'metric' }): RingItem[] {
+export function ringItems(day: Pick<DayWithHealth, 'entries' | 'waterMl' | 'goals' | 'health'>, show: { points: boolean; calories: boolean; units: 'us' | 'metric' }): RingItem[] {
   const g = day.goals
   const { total } = sumNutrients(day.entries.map((e) => e.nutrients))
   const list: Omit<RingItem, 'color' | 'picked'>[] = []
@@ -41,6 +51,11 @@ export function ringItems(day: Pick<Day, 'entries' | 'waterMl' | 'goals'>, show:
   if (g.waterMl > 0) {
     const us = show.units === 'us'
     list.push({ key: 'water', label: 'Water', value: Math.round(us ? day.waterMl / OZ : day.waterMl), goal: whole('min', Math.round(us ? g.waterMl / OZ : g.waterMl)), unit: us ? 'fl oz' : 'ml', digits: 0 })
+  }
+  for (const m of day.health ? MOVES : []) {
+    const goal = g.moveGoals?.[m.key]
+    const v = day.health![m.key]
+    if (goal) list.push({ key: m.key, label: m.label, value: v === null ? null : v / m.by, goal: whole('min', goal / m.by), unit: m.unit, digits: m.digits })
   }
   goals.filter((x) => x.key !== 'calories').forEach(add)
   const colors = ringColors(list.map((x) => x.key), g.goalColors)

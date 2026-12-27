@@ -99,6 +99,8 @@ export function viewGoals(g: GoalsRow, person: PersonRow, access: Access): { goa
     goals.dailyCalories = null
     goals.dailyPoints = null
     goals.weeklyExtraPoints = 0
+    // Steps and sleep are fine for everyone. Burning calories is not a goal for kids.
+    goals.moveGoals = { ...goals.moveGoals, active: null, extra: 'off' }
   } else if (goals.dailyCalories === null) {
     // "Calories at least" used to be saved with the nutrients, where the home page did not see it.
     const cal = goals.nutrientGoals.find((n) => n.key === 'calories' && n.amount >= 500 && n.amount <= 10000)
@@ -108,6 +110,7 @@ export function viewGoals(g: GoalsRow, person: PersonRow, access: Access): { goa
     }
   }
   if (!access.manage) {
+    goals.moveGoals = {}
     goals.birthDate = null
     goals.heightCm = null
     goals.sex = null

@@ -13,7 +13,7 @@ await c.end()
 const { runMigrations } = await import('../../server/db/migrate.ts')
 await runMigrations(url)
 
-const { aiSays, fakeServices } = await import('../helpers.ts')
+const { aiSays, fakeServices, googleSays } = await import('../helpers.ts')
 const { db, schema: s } = await import('../../server/db/index.ts')
 const { packNutrients } = await import('../../server/food/usda.ts')
 const { emptyNutrients } = await import('../../shared/nutrition.ts')
@@ -40,6 +40,13 @@ fake.state.ai = () => ({
     { name: 'Mystery stew', search: 'mystery stew', simple: 'stew', cooked: true, grams: 200 },
   ]),
 })
+// A weight from two days ago, on top of the usual health numbers.
+fake.state.google = (c) => {
+  if (!c.url.includes('/weight/')) return googleSays(c)
+  const e = JSON.parse(c.body).range.end.date
+  const d = new Date(Date.UTC(e.year, e.month - 1, e.day - 3))
+  return { json: { rollupDataPoints: [{ civilStartTime: { date: { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() } }, weight: { weightGramsAvg: 70000 } }] } }
+}
 const app = await buildApp({ quiet: true })
 // Tests sign up a lot of people from one address.
 setInterval(clearAllLimits, 200).unref()

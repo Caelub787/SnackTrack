@@ -1,3 +1,4 @@
+import type { MoveGoals } from './health.ts'
 import type { Amount, Food, FoodData, FoodPhoto, Nutrients } from './nutrition.ts'
 import type { ActivityKey, GoalColors, GoalType, NutrientGoal, Sex, StageKey } from './goals.ts'
 import type { Meal } from './config.ts'
@@ -65,6 +66,8 @@ export interface Goals {
   waterMl: number
   nutrientGoals: NutrientGoal[]
   goalColors: GoalColors
+  /** Goals for moving and sleep. They only show while Google Health is connected. */
+  moveGoals: MoveGoals
   diet: string
   allergens: string[]
   customIngredients: string[]
@@ -165,6 +168,8 @@ export interface Day {
   goals: Goals
   /** Points used over the daily budget so far this week. */
   weekExtraUsed: number
+  /** Points for each day of this week that has food. */
+  weekPoints?: { date: string; points: number }[]
   protected: boolean
   /** Set on the phone when this day could not be loaded, so older entries may be missing. */
   unloaded?: boolean

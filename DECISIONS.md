@@ -83,4 +83,7 @@ Small choices made while building, and why.
 64. The home page shows every goal as a ring, up to 8, and as a tile with a bar. The 8 colors were checked for colorblind people in light and dark. A color is saved by itself, so picking one never saves half finished goals.
 65. The middle tab is Add. It picks the meal first and then how to add. Scan is one tap further, and still on the home page.
 66. Google Health is read only when someone opens the app, and kept in the server's memory for 5 minutes. The numbers never go in the database, on the phone's storage, or to family. The old Fitbit API is gone, and Fitbit data comes through Google Health now. The app stays unverified at Google, which is free and allows up to 100 people. From what other developers report, the paid review is only needed above that.
-67. Calories burned never changes goals or adds food back. It is an estimate, and it is only shown.
+67. Calories burned past the active calories goal can be added to that day's food, because the owner asked for it. It is off until the person turns it on, and they pick all or half. Only the part past the goal counts, up to 1000 calories, and points get the matching share. It never carries to the next day.
+68. The extra is worked out on the phone from Google Health, and is not saved. So a day older than 2 weeks shows the plain goal again. Family always sees the plain goal, because the extra would give away health data.
+69. The calorie suggestion uses what the watch says a person burns, once there are 5 full days. A number under what the body needs at rest, or over 2.5 times that, is not used. The lowest amounts and the pregnancy extras still apply.
+70. People under 18 can have goals for steps, active minutes, and sleep, but not for burning calories.

@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto'
 import { eq, inArray } from 'drizzle-orm'
 import { addDays } from '../../shared/dates.ts'
-import { HEALTH_DAYS, type HealthDay, type HealthKey, type HealthReport } from '../../shared/health.ts'
+import { HEALTH_DAYS, type HealthDay, type HealthKey, type HealthReport, type Workout } from '../../shared/health.ts'
 import { db, schema as s } from '../db/index.ts'
 import { env, googleReady } from '../env.ts'
 import { safeEqual } from '../lib/crypto.ts'
@@ -198,8 +198,23 @@ const SOURCES: Record<HealthKey, { scope: ScopeKey; read: (token: string, from: 
   },
 }
 
+/** Google sends lengths like "1830s". */
+const seconds = (v: unknown) => num(typeof v === 'string' ? v.replace(/s$/, '') : null)
+async function readWorkouts(token: string, from: string, end: string): Promise<Workout[]> {
+  const list = await pages(token, 'exercise', `exercise.interval.civil_start_time >= "${from}" AND exercise.interval.civil_start_time < "${end}"`)
+  return list
+    .flatMap(({ exercise: x }) => {
+      const date = dateOf(x?.interval?.civilStartTime?.date)
+      if (!date) return []
+      const secs = seconds(x.activeDuration) ?? num((Date.parse(x.interval.endTime) - Date.parse(x.interval.startTime)) / 1000)
+      return [{ at: String(x.interval.startTime ?? date), date, name: String(x.displayName || 'Workout').slice(0, 60), minutes: secs === null ? null : Math.round(secs / 60), calories: num(x.metricsSummary?.caloriesKcal) }]
+    })
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .map(({ at: _, ...w }) => w)
+}
+
 export async function readHealth(personId: string, today: string, hideWeight: boolean, fresh: boolean): Promise<HealthReport> {
-  const none = (state: HealthReport['state']): HealthReport => ({ state, days: [], failed: [], notShared: [], hideWeight })
+  const none = (state: HealthReport['state']): HealthReport => ({ state, days: [], failed: [], notShared: [], hideWeight, workouts: [] })
   const [row] = await db.select().from(s.healthLinks).where(eq(s.healthLinks.personId, personId))
   if (!row) return none('off')
   if (row.ended) return none('again')
@@ -213,17 +228,25 @@ export async function readHealth(personId: string, today: string, hideWeight: bo
   }
   const from = addDays(today, 1 - HEALTH_DAYS)
   const days = Array.from({ length: HEALTH_DAYS }, (_, i) => ({ date: addDays(from, i), steps: null, burned: null, active: null, zoneMinutes: null, km: null, restingHeart: null, sleepMinutes: null, weightKg: null }) as HealthDay)
-  const report: HealthReport = { state: 'on', days, failed: [], notShared: [], hideWeight }
+  const report: HealthReport = { state: 'on', days, failed: [], notShared: [], hideWeight, workouts: [] }
   const keys = (Object.keys(SOURCES) as HealthKey[]).filter((k) => {
     if (k === 'weightKg' && hideWeight) return false
     if (row.scopes.includes(SCOPES[SOURCES[k].scope])) return true
     report.notShared.push(k)
     return false
   })
-  await Promise.all(
-    keys.map(async (k) => {
+  const end = addDays(today, 1)
+  const workouts = row.scopes.includes(SCOPES.activity)
+    ? readWorkouts(token, from, end).catch((e) => {
+        if (e instanceof HttpError) throw e
+        return null
+      })
+    : []
+  const [list] = await Promise.all([
+    workouts,
+    ...keys.map(async (k) => {
       try {
-        const got = await SOURCES[k].read(token, from, addDays(today, 1))
+        const got = await SOURCES[k].read(token, from, end)
         for (const d of days) d[k] = got.get(d.date) ?? null
       } catch (e) {
         if (e instanceof HttpError) throw e
@@ -231,10 +254,11 @@ export async function readHealth(personId: string, today: string, hideWeight: bo
         report.failed.push(k)
       }
     }),
-  )
+  ])
+  report.workouts = list
   if (keys.length && report.failed.length === keys.length) throw busy()
   tidy()
   // Something that failed is asked for again sooner.
-  reports.set(personId, { report, today, until: Date.now() + (report.failed.length ? 3e4 : 5 * 6e4) })
+  reports.set(personId, { report, today, until: Date.now() + (report.failed.length || !list ? 3e4 : 5 * 6e4) })
   return report
 }

@@ -78,6 +78,16 @@ export const goalsInput = z.object({
   weeklyExtraPoints: z.number().int().min(0).max(500),
   waterMl: z.number().int().min(0).max(10000),
   nutrientGoals: z.array(z.object({ key: z.enum(NUTRIENT_KEYS as [NutrientKey, ...NutrientKey[]]), kind: z.enum(['min', 'max', 'target', 'range']), amount: z.number().min(0).max(100000), to: z.number().min(0).max(100000).nullish() }).refine((n) => n.kind !== 'range' || (n.to ?? 0) > n.amount, 'The second number in a range needs to be bigger than the first.')).max(30),
+  // Not sent by older copies of the app, and then it stays as it was.
+  moveGoals: z
+    .object({
+      steps: z.number().int().min(100, 'A step goal needs to be 100 or more.').max(100000).nullish(),
+      active: z.number().int().min(10, 'An active calories goal needs to be 10 or more.').max(5000).nullish(),
+      zoneMinutes: z.number().int().min(1).max(1440).nullish(),
+      sleepMinutes: z.number().int().min(60, 'A sleep goal needs to be between 1 and 16 hours.').max(960, 'A sleep goal needs to be between 1 and 16 hours.').nullish(),
+      extra: z.enum(['off', 'half', 'all']).optional(),
+    })
+    .optional(),
   diet: z.enum(DIETS.map((d) => d.key) as [string, ...string[]]),
   allergens: z.array(allergenKey).max(20),
   customIngredients: z.array(txt(60)).max(30),

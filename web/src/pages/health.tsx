@@ -2,16 +2,37 @@ import { useQuery } from '@tanstack/react-query'
 import { motion } from 'motion/react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
+import { prettyDate } from '@shared/dates.ts'
 import { kgToLb } from '@shared/goals.ts'
-import type { HealthDay, HealthKey, HealthReport } from '@shared/health.ts'
+import { extraCalories, type HealthDay, type HealthKey, type HealthReport, type MoveKey, usual, weekOver } from '@shared/health.ts'
+import { suggestPointsBudget } from '@shared/points.ts'
+import type { Day, Goals } from '@shared/types.ts'
 import { del, errorText, get, post } from '../api.ts'
 import { TimeChart } from '../chart.tsx'
 import { qc, useActive, useMe, useSettings } from '../data.ts'
+import type { DayWithHealth } from '../rings.tsx'
 import { Icon, type IconName } from '../icons.tsx'
 import { squish } from '../motion.ts'
-import { Alert, Button, Card, Confirm, cx, Empty, H2, IconButton, Item, Load, Page, Stagger, toast } from '../ui.tsx'
+import { Alert, Bar, Button, Card, Confirm, cx, Empty, H2, IconButton, Item, LinkButton, Load, Page, Stagger, toast } from '../ui.tsx'
 
 export const useHealth = (personId: string, on: boolean) => useQuery<HealthReport>({ queryKey: ['health', personId], queryFn: () => get(`/api/people/${personId}/health`), enabled: on, staleTime: 5 * 6e4, retry: false })
+
+/** Puts the health numbers with a day, and adds what was earned by moving to its food goals. */
+export function withHealth(day: Day, r: HealthReport | undefined): DayWithHealth {
+  const health = r?.state === 'on' ? r.days.find((d) => d.date === day.date) : undefined
+  if (!health) return day
+  const g = day.goals
+  const extra = (date: string) => extraCalories(g.moveGoals ?? {}, r!.days.find((d) => d.date === date)?.active ?? null)
+  const calories = extra(day.date)
+  const points = suggestPointsBudget(calories)
+  return {
+    ...day,
+    health,
+    earned: calories && (g.dailyCalories || g.dailyPoints) ? { calories, points } : undefined,
+    goals: { ...g, dailyCalories: g.dailyCalories && g.dailyCalories + calories, dailyPoints: g.dailyPoints && g.dailyPoints + points },
+    weekExtraUsed: g.dailyPoints && day.weekPoints ? weekOver(day.weekPoints, g.dailyPoints, (date) => suggestPointsBudget(extra(date))) : day.weekExtraUsed,
+  }
+}
 
 interface Kind {
   key: HealthKey
@@ -30,8 +51,8 @@ const words = (k: Kind, raw: number) => (k.key === 'sleepMinutes' ? `${Math.floo
 const kinds = (units: 'us' | 'metric'): Kind[] => [
   { key: 'steps', label: 'Steps', icon: 'steps', unit: 'steps', digits: 0, chart: 'bar', show: same },
   { key: 'burned', label: 'Calories burned', icon: 'flame', unit: 'cal', digits: 0, chart: 'bar', show: same },
-  { key: 'active', label: 'Burned by moving', icon: 'bolt', unit: 'cal', digits: 0, chart: 'bar', show: same },
-  { key: 'zoneMinutes', label: 'Active zone minutes', icon: 'clock', unit: 'min', digits: 0, chart: 'bar', show: same },
+  { key: 'active', label: 'Active calories', icon: 'bolt', unit: 'cal', digits: 0, chart: 'bar', show: same },
+  { key: 'zoneMinutes', label: 'Active minutes', icon: 'clock', unit: 'min', digits: 0, chart: 'bar', show: same },
   { key: 'km', label: 'Distance', icon: 'pin', unit: units === 'us' ? 'mi' : 'km', digits: 1, chart: 'bar', show: (v) => (units === 'us' ? v / 1.609344 : v) },
   { key: 'sleepMinutes', label: 'Sleep', icon: 'moon', unit: 'hours', digits: 1, chart: 'bar', show: (v) => v / 60 },
   { key: 'restingHeart', label: 'Resting heart rate', icon: 'heart', unit: 'bpm', digits: 0, chart: 'line', show: same },
@@ -126,7 +147,8 @@ function Start({ again, personId }: { again: boolean; personId: string }) {
         <li>Works with Fitbit, Pixel Watch, and anything else in your Google Health app</li>
         <li>This app can only read. It can never change your health data</li>
         <li>Only you can see it. Your family cannot</li>
-        <li>Your health numbers are not saved by this app</li>
+        <li>Set goals for steps, moving, and sleep, and get extra food calories for extra exercise</li>
+        <li>Your health numbers are not saved, unless you save a weight yourself</li>
       </ul>
       <Alert look="info">Google may say that it has not checked this app. That is normal for a small family app. Press Advanced, then Go to the app.</Alert>
       <Button
@@ -179,8 +201,12 @@ function Numbers({ r, personId }: { r: HealthReport; personId: string }) {
   const k = list.find((x) => x.key === on) ?? list[0]!
   const today = r.days.at(-1)!
   const vals = r.days.flatMap((d) => d[k.key] ?? [])
-  // Today is not over yet, so it would pull the usual amount down.
-  const done = k.chart === 'bar' ? r.days.slice(0, -1).flatMap((d) => d[k.key] ?? []) : vals
+  const most = usual(r.days, k.key) ?? null
+  const { data: goalData } = useQuery<{ goals: Goals }>({ queryKey: ['goals', personId], queryFn: () => get(`/api/people/${personId}/goals`) })
+  const moves = goalData?.goals.moveGoals ?? {}
+  const goalOf = (key: HealthKey) => moves[key as MoveKey] ?? null
+  const extra = goalData?.goals.dailyCalories || goalData?.goals.dailyPoints ? extraCalories(moves, today.active) : 0
+  const goal = goalOf(k.key)
   return (
     <Stagger className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2">
       <Item className="grid gap-3">
@@ -195,19 +221,29 @@ function Numbers({ r, personId }: { r: HealthReport; personId: string }) {
                 </span>
                 <span className="mt-1 block">
                   <Value d={today} k={x} r={r} />
+                  {goalOf(x.key) !== null && <span className="text-dim text-[14px] font-semibold"> of {text(x.show(goalOf(x.key)!), x.digits)}{x.key === 'sleepMinutes' && ' h'}</span>}
                 </span>
+                {goalOf(x.key) !== null && (
+                  <span className="mt-auto block w-full pt-2">
+                    <Bar value={(today[x.key] ?? 0) / goalOf(x.key)!} />
+                  </span>
+                )}
               </motion.button>
             </li>
           ))}
         </ul>
+        {extra > 0 && <p className="bg-teal-soft text-teal-text rounded-2xl px-4 py-3 font-bold">You passed your active calories goal, so {text(extra, 0)} calories were added to your food for today.</p>}
+        <LinkButton to="/goals" look="soft" icon="goal" small>
+          {Object.values(moves).some((v) => typeof v === 'number') ? 'Change my moving and sleep goals' : 'Set goals for steps, moving, and sleep'}
+        </LinkButton>
       </Item>
       <Item className="grid gap-4">
         <Card>
           <H2>{k.label}, last 2 weeks</H2>
           {vals.length ? (
             <>
-              <p className="text-dim mb-3 font-semibold">{done.length ? `Usually about ${words(k, done.reduce((a, b) => a + b, 0) / done.length)}${k.chart === 'bar' ? ' a day' : ''}` : 'Your first day'}</p>
-              <TimeChart key={k.key} kind={k.chart} title={k.label} unit={k.unit} digits={k.digits} points={r.days.map((d) => ({ date: d.date, value: d[k.key] === null ? null : k.show(d[k.key]!) }))} />
+              <p className="text-dim mb-3 font-semibold">{most === null ? 'Your first day' : `Usually about ${words(k, most)}${k.chart === 'bar' ? ' a day' : ''}`}</p>
+              <TimeChart key={k.key} kind={k.chart} title={k.label} unit={k.unit} digits={k.digits} points={r.days.map((d) => ({ date: d.date, value: d[k.key] === null ? null : k.show(d[k.key]!) }))} goal={goal === null ? null : { value: k.show(goal), label: 'Goal' }} />
             </>
           ) : (
             <p className="text-dim mt-1 font-semibold">
@@ -221,8 +257,31 @@ function Numbers({ r, personId }: { r: HealthReport; personId: string }) {
             {r.notShared.length > 0 ? 'Some things were not shared with the app. Connect again and tick every box to see them.' : ''}
           </Alert>
         )}
+        {(r.workouts === null || r.workouts?.length > 0) && (
+          <Card>
+            <H2>Workouts</H2>
+            {r.workouts === null ? (
+              <p className="text-dim mt-1 font-semibold">Google did not send these right now. Try again in a minute.</p>
+            ) : (
+              <ul className="mt-1">
+                {r.workouts.slice(0, 8).map((w, i) => (
+                  <li key={i} className="border-line flex items-baseline gap-3 border-t-[1.5px] py-2 first:border-0" data-workout>
+                    <span className="min-w-0 flex-1">
+                      <b className="block">{w.name}</b>
+                      <span className="text-dim text-[14px] font-semibold">{prettyDate(w.date, today.date)}</span>
+                    </span>
+                    <span className="text-right text-[14px] font-semibold">
+                      {w.minutes === null ? 'no time listed' : `${w.minutes} min`}
+                      <span className="text-dim block">{w.calories === null ? 'calories not listed' : `${text(w.calories, 0)} cal`}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        )}
         <Card className="grid gap-3">
-          <p className="text-dim text-[14px] font-semibold">Calories burned is an estimate from your watch or phone, and counts what your body uses while resting too. It does not change your goals. Only you can see this page.</p>
+          <p className="text-dim text-[14px] font-semibold">Calories burned is an estimate from your watch or phone, and counts what your body uses while resting too. Active calories are only from exercise and moving around. Only you can see this page.</p>
           <div className="flex flex-wrap gap-2">
             {r.notShared.length > 0 && (
               <Button small onClick={() => void connect(personId)}>

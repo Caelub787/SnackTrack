@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useMotionValue, useTransform } from 'motion/react'
-import { type ReactNode, type TouchEvent, useEffect, useRef, useState } from 'react'
+import { type ReactNode, type TouchEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import type { Meal } from '@shared/config.ts'
 import { dayGoals, goalStatus, type RingKey } from '@shared/goals.ts'
@@ -17,9 +17,9 @@ import { Icon } from '../icons.tsx'
 import { spring, time } from '../motion.ts'
 import { unqueue } from '../offline.ts'
 import { buzz, pop } from '../sound.ts'
-import { HealthCard } from './health.tsx'
+import { HealthCard, useHealth, withHealth } from './health.tsx'
 import { addPlanned, PlanItemSheet, PlannedRow } from './plan.tsx'
-import { RingCenter, ringItems, Rings, RingTiles, standing, top } from '../rings.tsx'
+import { type DayWithHealth, isMove, RingCenter, ringItems, Rings, RingTiles, standing, top } from '../rings.tsx'
 import { Alert, Avatar, Bar, Button, Card, cx, Empty, ErrorState, Field, H2, IconButton, Item, LinkButton, Loading, NumberInput, Page, partyOnce, Roll, Sheet, Stagger, toast } from '../ui.tsx'
 
 export function Today() {
@@ -44,7 +44,7 @@ export function DayScreen({ personId, name, startDate, mine }: { personId: strin
   }, [personId, name, date, today, mine, canLog])
   useKeys({ ArrowLeft: () => go(-1), ArrowRight: () => go(1) })
   const [pull, bind] = usePull(async () => {
-    await Promise.all([q.refetch(), qc.invalidateQueries({ queryKey: ['me'] })])
+    await Promise.all([q.refetch(), qc.invalidateQueries({ queryKey: ['me'] }), qc.invalidateQueries({ queryKey: ['health'] })])
   })
   const people = usePeople()
   const nav = useNavigate()
@@ -98,9 +98,12 @@ export function DayScreen({ personId, name, startDate, mine }: { personId: strin
   )
 }
 
-function DayBody({ day, mine, stale }: { day: Day; mine?: boolean; stale: unknown }) {
+function DayBody({ day: plain, mine, stale }: { day: Day; mine?: boolean; stale: unknown }) {
   const s = useSettings()
   const me = useMe()
+  const linked = !!mine && me.googleReady && plain.access.manage
+  const { data: report } = useHealth(plain.person.id, linked)
+  const day = useMemo(() => withHealth(plain, linked ? report : undefined), [plain, linked, report])
   const [edit, setEdit] = useState<string | null>(null)
   const { total, missing } = sumNutrients(day.entries.map((e) => e.nutrients))
   const points = day.entries.reduce((t, e) => t + (e.points ?? 0), 0)
@@ -122,6 +125,14 @@ function DayBody({ day, mine, stale }: { day: Day; mine?: boolean; stale: unknow
     else if (gotProtein && !start.current.gotProtein) partyOnce(`protein:${id}`, 'Protein goal reached!')
     else if (allMeals && !start.current.allMeals) partyOnce(`meals:${id}`, 'Three meals logged!')
   }, [water, gotProtein, allMeals, isToday, day.access.log, day.person.id, day.date])
+
+  // Goals for moving are often reached while the app is closed, so these show the next time it opens.
+  const moved = ringItems(day, s).filter((i) => isMove(i.key) && i.key !== 'sleepMinutes' && i.value !== null && i.value >= i.goal.amount)
+  const movedKeys = moved.map((i) => i.key).join('-')
+  const movedText = moved.length === 1 ? `${moved[0]!.label} goal reached!` : `${moved.length} moving goals reached!`
+  useEffect(() => {
+    if (isToday && movedKeys) partyOnce(`${movedKeys}:${day.person.id}:${day.date}`, movedText)
+  }, [isToday, movedKeys, movedText, day.person.id, day.date])
 
   return (
     <>
@@ -215,7 +226,7 @@ function DayBody({ day, mine, stale }: { day: Day; mine?: boolean; stale: unknow
 }
 
 /* ---------- what is left ---------- */
-function Summary({ day, points, calories, unknown, missingCal }: { day: Day; points: number; calories: number; unknown: number; missingCal: number }) {
+function Summary({ day, points, calories, unknown, missingCal }: { day: DayWithHealth; points: number; calories: number; unknown: number; missingCal: number }) {
   const s = useSettings()
   const g = day.goals
   const items = ringItems(day, s)
@@ -240,10 +251,15 @@ function Summary({ day, points, calories, unknown, missingCal }: { day: Day; poi
         </Rings>
         <div className="min-w-0 flex-1">
           <p className="num text-[18px]">{!now ? 'So far' : at && at.over > 0 ? `${formatNumber(at.over, now.digits)} over, and that is okay` : active ? now.label : !now.value ? 'Fresh bag, fresh day' : at && at.fill === 1 ? 'Right on your goal' : 'Looking good'}</p>
-          <p className="text-dim font-semibold">{!now ? (g.goal === 'maintain' ? 'No daily goal set.' : 'Your goal still needs a daily number.') : now.value === null ? 'No food today lists this.' : `${formatNumber(now.value, now.digits)} of ${formatNumber(top(now.goal), 1)} ${unit}${now.key === 'points' || now.key === 'calories' ? ' used' : ''}`}</p>
+          <p className="text-dim font-semibold">{!now ? (g.goal === 'maintain' ? 'No daily goal set.' : 'Your goal still needs a daily number.') : now.value === null ? (isMove(now.key) ? 'Google has not sent this yet.' : 'No food today lists this.') : `${formatNumber(now.value, now.digits)} of ${formatNumber(top(now.goal), 1)} ${unit}${now.key === 'points' || now.key === 'calories' ? ' used' : ''}`}</p>
           {!main && !active && mainPoints && s.calories && (
             <p className="mt-1 font-bold">
               <Roll value={calories} /> calories
+            </p>
+          )}
+          {day.earned && (
+            <p className="text-brand-text font-bold" data-earned>
+              {mainPoints && g.dailyPoints ? `${day.earned.points} points` : `${day.earned.calories} calories`} added for moving
             </p>
           )}
           {mainPoints && g.weeklyExtraPoints > 0 && <p className="text-dim font-semibold">{weekLeft} weekly extra left</p>}

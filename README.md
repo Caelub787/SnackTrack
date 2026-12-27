@@ -154,7 +154,9 @@ People can connect their own Google Health account to see steps, sleep, calories
 
 Google shows a warning that it has not checked the app, and only up to 100 people can connect. Going past that needs a paid review, so do not apply for it.
 
-The health numbers are never saved. Only the key to read them is, and it is locked with `SESSION_SECRET`. If that changes, people have to connect again.
+Once connected, people can set goals for steps, active calories, active minutes, and sleep, and can turn on extra food calories for extra exercise.
+
+The health numbers are never saved, except a weight when someone taps Save on it. Only the key to read them is, and it is locked with `SESSION_SECRET`. If that changes, people have to connect again.
 
 ## Where the food data comes from
 

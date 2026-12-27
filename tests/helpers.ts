@@ -123,6 +123,7 @@ export function googleSays(c: GoogleCall): Reply {
   }
   const end = c.url.match(/< "([\d-]+)"/)![1]!
   const today = new Date(Date.parse(end) - 864e5).toISOString()
+  if (type === 'exercise') return { json: { dataPoints: [{ exercise: { displayName: 'Walk', interval: { startTime: today, civilStartTime: day(today) }, activeDuration: '1830s', metricsSummary: { caloriesKcal: 140.2 } } }] } }
   if (type === 'sleep') return { json: { dataPoints: ['400', '20'].map((minutesAsleep) => ({ sleep: { interval: { civilEndTime: day(today) }, summary: { minutesAsleep } } })) } }
   return { json: { dataPoints: [{ dailyRestingHeartRate: { date: day(today).date, beatsPerMinute: '61' } }] } }
 }

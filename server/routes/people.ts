@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { LIMITS } from '../../shared/config.ts'
 import { addDays, todayIn, weekStart } from '../../shared/dates.ts'
 import { ageOn, isProtected, RING_COLORS, type RingKey } from '../../shared/goals.ts'
+import { MOVE_KEYS } from '../../shared/health.ts'
 import { emptyNutrients, NUTRIENT_KEYS, nutrientsFor, type FoodData, type Nutrients } from '../../shared/nutrition.ts'
 import { calcPoints } from '../../shared/points.ts'
 import type { Day, Entry, Progress } from '../../shared/types.ts'
@@ -131,7 +132,7 @@ export async function peopleRoutes(app: FastifyInstance) {
   app.put('/api/people/:id/goal-colors', async (req) => {
     const u = requireUser(req)
     const { person } = await requireManage(u, parse(idParam, req.params).id)
-    const b = parse(z.object({ key: z.enum(['points', 'water', ...NUTRIENT_KEYS] as [RingKey, ...RingKey[]]), color: z.enum(RING_COLORS) }), req.body)
+    const b = parse(z.object({ key: z.enum(['points', 'water', ...MOVE_KEYS, ...NUTRIENT_KEYS] as [RingKey, ...RingKey[]]), color: z.enum(RING_COLORS) }), req.body)
     const goalColors = { ...(await loadGoals(person.id)).goalColors, [b.key]: b.color }
     await db.update(s.goals).set({ goalColors }).where(eq(s.goals.personId, person.id))
     return { goalColors }
@@ -158,6 +159,7 @@ export async function peopleRoutes(app: FastifyInstance) {
       if (b.goal === 'lose' || b.targetWeightKg !== null || b.dailyCalories !== null) throw new HttpError(400, 'protected', 'Weight goals and calorie limits are only for people 18 and older. Please talk to your doctor.')
       b.dailyPoints = null
       b.weeklyExtraPoints = 0
+      if (b.moveGoals) b.moveGoals = { ...b.moveGoals, active: null, extra: 'off' }
       b.targetDate = null
     } else if (b.goal === 'lose' && !b.birthDate) throw new HttpError(400, 'need_age', 'Please add your birth date first. Weight loss goals are only for age 18 and up.')
     if (!b.pregnant) b.stage = null
@@ -205,6 +207,7 @@ export async function peopleRoutes(app: FastifyInstance) {
       goals: v.goals,
       protected: v.protected,
       weekExtraUsed: budget === null ? 0 : week.reduce((t, d) => t + Math.max(0, d.points - budget), 0),
+      weekPoints: week,
     }
   })
 

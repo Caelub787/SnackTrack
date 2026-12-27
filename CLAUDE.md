@@ -42,7 +42,7 @@ Tests need `TEST_DATABASE_URL` (default `postgres://postgres@localhost:5544/snac
   - `points.ts`, `barcode.ts`, `allergens.ts`, `goals.ts`, `dates.ts`, `produce.ts`
 - `server/` `app.ts` builds the API. `lib/access.ts` is the only place that decides who can see a person. `food/lookup.ts` has the lookup order. `food/plate.ts` reads meal photos with Cloudflare Workers AI (free plan only) and matches them to USDA foods. The AI never gives nutrition numbers, and the photo is never saved or logged.
 - `web/src/` the React app. `motion.ts` holds every spring and timing. `chip/` holds the mascot. `offline.ts` holds the queue for entries made offline.
-- `server/health/google.ts` reads Google Health (Fitbit too) when someone opens the app. The numbers are never put in the database, and only the person or whoever looks after them can see them.
+- `server/health/google.ts` reads Google Health (Fitbit too) when someone opens the app. The numbers are never put in the database, and only the person or whoever looks after them can see them. `shared/health.ts` has the goals for moving and the extra food calories, and `withHealth` in `web/src/pages/health.tsx` adds both to a day.
 - `scripts/` importer, seed, migrate, icons. `npm run icons` draws the logo and every icon from the real Chip. `tests/tools/gallery.mjs` builds one page with every Chip animation. `tests/tools/chip-check.ts` finds jumps in his animations, run it after changing a scene. `tests/tools/chip-sheet.tsx` makes still pictures of any scene.
 
 ## Database design

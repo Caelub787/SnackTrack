@@ -50,6 +50,13 @@
       "when": 1798347050974,
       "tag": "0006_eminent_vulcan",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798412060030,
+      "tag": "0007_slim_eddie_brock",
+      "breakpoints": true
     }
   ]
 }

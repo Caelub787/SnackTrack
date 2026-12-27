@@ -3,14 +3,16 @@ import { type ReactNode, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ALLERGENS } from '@shared/allergens.ts'
 import { ACTIVITY, type ActivityKey, ageOn, caloriesGoal, DIABETIC_TEXT, DIET_GOALS, type DietKey, DIETS, DOCTOR_TEXT, GOAL_KINDS, isProtected, kgToLb, lbToKg, MEDICAL_TEXT, type NutrientGoal, STAGE_FLOOR, type StageKey, STAGES, suggestCalories, type RingColor, type RingKey } from '@shared/goals.ts'
+import { type HealthDay, type MoveGoals, type MoveKey, usual } from '@shared/health.ts'
 import { formatNumber, nutrientInfo, type NutrientKey, NUTRIENTS } from '@shared/nutrition.ts'
 import { suggestPointsBudget } from '@shared/points.ts'
 import type { Access, Goals } from '@shared/types.ts'
 import { errorText, get, put } from '../api.ts'
 import { Chip } from '../chip/Chip.tsx'
-import { todayIn, useActive, useDay, useRefresh, useSettings } from '../data.ts'
+import { todayIn, useActive, useDay, useMe, useRefresh, useSettings } from '../data.ts'
+import { useHealth, withHealth } from './health.tsx'
 import { ColorSheet, ringItems, Rings, RingTiles } from '../rings.tsx'
-import { Alert, Button, Card, CheckPill, Choice, cx, Field, H2, IconButton, Input, Load, Loading, NumberInput, Page, Select, toast, Toggle } from '../ui.tsx'
+import { Alert, Button, Card, CheckPill, Choice, cx, Field, H2, IconButton, Input, LinkButton, Load, Loading, NumberInput, Page, Select, toast, Toggle } from '../ui.tsx'
 
 interface Data {
   goals: Goals
@@ -44,7 +46,9 @@ function Form({ d }: { d: Data }) {
   // Today's progress for every goal, also for ones that are not saved yet.
   const { data: day } = useDay(p.id, today)
   const [paint, setPaint] = useState<RingKey | null>(null)
-  const items = day ? ringItems({ ...day, goals: isProtected(g, today) ? { ...g, dailyCalories: null, dailyPoints: null } : g }, s) : []
+  const { googleReady } = useMe()
+  const health = useHealth(p.id, googleReady).data
+  const items = day ? ringItems(withHealth({ ...day, goals: isProtected(g, today) ? { ...g, dailyCalories: null, dailyPoints: null } : g }, health), s) : []
   const pickColor = async (key: RingKey, color: RingColor) => {
     const old = g.goalColors
     setPaint(null)
@@ -67,8 +71,11 @@ function Form({ d }: { d: Data }) {
   const age = g.birthDate ? ageOn(g.birthDate, today) : null
   const sex = g.sex ?? (g.pregnant ? 'female' : null)
   const stage = g.pregnant ? g.stage : null
+  // Five full days are enough to know what someone usually burns.
+  const [useWatch, setUseWatch] = useState(true)
+  const watch = health?.state === 'on' ? usual(health.days, 'burned', 5) : null
   const ready = !safe && kg && g.heightCm && age !== null && sex && (!g.pregnant || stage)
-  const tip = ready ? suggestCalories({ weightKg: kg, heightCm: g.heightCm!, age, sex: sex!, activity: g.activity, goal: g.goal, paceLb: g.paceLb, stage }) : null
+  const tip = ready ? suggestCalories({ weightKg: kg, heightCm: g.heightCm!, age, sex: sex!, activity: g.activity, goal: g.goal, paceLb: g.paceLb, stage, burned: useWatch ? watch : null }) : null
   const feet = g.heightCm === null ? null : Math.floor(Math.round(g.heightCm / 2.54) / 12)
   const inches = g.heightCm === null ? null : Math.round(g.heightCm / 2.54) % 12
 
@@ -121,6 +128,7 @@ function Form({ d }: { d: Data }) {
               <div className="rounded-2xl bg-teal-soft p-4 text-teal-text" data-suggestion>
                 <p className="num text-[20px]">About {tip.target} calories a day</p>
                 <p className="font-semibold">
+                  {tip.fromWatch && 'Based on what your watch says you usually burn. '}
                   {tip.extra > 0 ? `Your usual need plus ${tip.extra} extra is about ${tip.maintain}.` : `Staying the same takes about ${tip.maintain}.`}
                   {stage?.startsWith('tri') && g.goal !== 'maintain' && ' While pregnant this does not add or cut anything for weight.'}
                   {tip.floorUsed && ` We never suggest less than ${tip.target}.`} This is an estimate.
@@ -140,6 +148,21 @@ function Form({ d }: { d: Data }) {
             <Button type="submit" wide busy={busy}>
               Save goals
             </Button>
+          </Card>
+        )}
+        {googleReady && (
+          <Card className="grid gap-4">
+            <H2>Moving and sleep goals</H2>
+            {health?.state === 'on' ? (
+              <MoveForm g={g.moveGoals} safe={safe} days={health.days} onChange={(moveGoals) => set({ moveGoals })} />
+            ) : (
+              <>
+                <p className="text-dim -mt-3 text-[15px] font-semibold">Connect Google Health or Fitbit to set goals for steps, active calories, and sleep, and to get extra food calories when you exercise more.</p>
+                <LinkButton to="/health" look="soft" icon="heart" small>
+                  {health?.state === 'again' ? 'Connect again' : 'Connect'}
+                </LinkButton>
+              </>
+            )}
           </Card>
         )}
         {items.length > 0 && (
@@ -212,6 +235,7 @@ function Form({ d }: { d: Data }) {
                   ))}
                 </Select>
               </Field>
+              {watch !== null && <Toggle on={useWatch} onChange={setUseWatch} label="Use my watch for the suggestion" hint={`You usually burn about ${Math.round(watch).toLocaleString('en-US')} calories a day. This is used in place of the pick above.`} />}
             </>
           )}
         </Card>
@@ -335,6 +359,50 @@ function Form({ d }: { d: Data }) {
     if (t && !g.customIngredients.some((x) => x.toLowerCase() === t.toLowerCase())) set({ customIngredients: [...g.customIngredients, t] })
     setCustom('')
   }
+}
+
+/** Goals for what Google Health measures. Each hint shows what the person usually does. */
+function MoveForm({ g = {}, safe, days, onChange }: { g?: MoveGoals; safe: boolean; days: HealthDay[]; onChange: (g: MoveGoals) => void }) {
+  const set = (x: Partial<MoveGoals>) => onChange({ ...g, ...x })
+  const often = (key: MoveKey, show: (v: number) => string) => {
+    const v = usual(days, key)
+    return v === null ? undefined : `Usually about ${show(v)}`
+  }
+  const whole = (v: number) => Math.round(v).toLocaleString('en-US')
+  const round = (v: number | null) => (v === null ? null : Math.round(v))
+  const on = !!g.extra && g.extra !== 'off'
+  return (
+    <>
+      <p className="text-dim -mt-3 text-[15px] font-semibold">Leave a box empty to skip it. These show on the home page, and only you can see them.</p>
+      <div className="grid grid-cols-2 items-start gap-3">
+        <Field label="Steps a day" hint={often('steps', whole)}>
+          <NumberInput inputMode="numeric" value={g.steps ?? null} onChange={(v) => set({ steps: round(v) })} />
+        </Field>
+        {!safe && (
+          <Field label="Active calories" hint={often('active', whole)}>
+            <NumberInput inputMode="numeric" value={g.active ?? null} onChange={(v) => set({ active: round(v) })} />
+          </Field>
+        )}
+        <Field label="Active minutes" hint={often('zoneMinutes', whole)}>
+          <NumberInput inputMode="numeric" value={g.zoneMinutes ?? null} onChange={(v) => set({ zoneMinutes: round(v) })} />
+        </Field>
+        <Field label="Hours of sleep" hint={often('sleepMinutes', (v) => formatNumber(v / 60, 1))}>
+          <NumberInput value={g.sleepMinutes ? g.sleepMinutes / 60 : null} onChange={(v) => set({ sleepMinutes: v === null ? null : Math.round(v * 60) })} />
+        </Field>
+      </div>
+      {!safe && (
+        <div className="grid gap-3">
+          <Toggle on={on} onChange={(v) => set({ extra: v ? 'all' : 'off' })} label="Extra food for extra exercise" hint="When you burn more than your active calories goal, the rest is added to your calories and points for that day." />
+          {on && (
+            <>
+              <Choice label="How much to add" value={g.extra === 'half' ? 'half' : 'all'} onChange={(extra) => set({ extra })} options={[{ key: 'all', label: 'All of it' }, { key: 'half', label: 'Half of it' }]} />
+              <p className="text-dim text-[14px] font-semibold">{g.active ? `Like this: burn ${whole(g.active + 200)} active calories, and ${g.extra === 'half' ? 100 : 200} are added.` : 'Set an active calories goal above so this can work.'} A watch can only guess, so half leaves some room.</p>
+            </>
+          )}
+        </div>
+      )}
+    </>
+  )
 }
 
 /** Takes out the old diet's limits that were not changed, then adds the new ones. */

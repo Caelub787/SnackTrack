@@ -1,3 +1,4 @@
+import { eatenAndBurned, extraCalories, type HealthDay, MAX_EXTRA, usual, weekOver } from '../../shared/health.ts'
 import { describe, expect, it } from 'vitest'
 import { checkFood, NO_INFO_TEXT, NONE_FOUND_TEXT } from '../../shared/allergens.ts'
 import { displayBarcode, expandUpcE, normalizeBarcode, normalizeDataBarcode } from '../../shared/barcode.ts'
@@ -307,4 +308,44 @@ describe('zero point foods', () => {
     ['Poultry Products', 'Chicken, breast, raw', false],
     [null, 'Apples, raw', false],
   ])('%s: %s is %s', (c, name, want) => expect(isZeroByDefault(c, name)).toBe(want))
+})
+
+describe('moving goals', () => {
+  const day = (date: string, x: Partial<HealthDay> = {}): HealthDay => ({ date, steps: null, burned: null, active: null, zoneMinutes: null, km: null, restingHeart: null, sleepMinutes: null, weightKg: null, ...x })
+  it('adds only what is burned past the goal', () => {
+    expect(extraCalories({ active: 300, extra: 'all' }, 450)).toBe(150)
+    expect(extraCalories({ active: 300, extra: 'half' }, 451)).toBe(76)
+    expect(extraCalories({ active: 300, extra: 'all' }, 300)).toBe(0)
+    expect(extraCalories({ active: 300, extra: 'all' }, 120)).toBe(0)
+    expect(extraCalories({ active: 300, extra: 'all' }, null)).toBe(0)
+    expect(extraCalories({ active: 300, extra: 'off' }, 900)).toBe(0)
+    expect(extraCalories({ active: 300 }, 900)).toBe(0)
+    expect(extraCalories({ extra: 'all' }, 900)).toBe(0)
+    expect(extraCalories({ active: 300, extra: 'all' }, 9000)).toBe(MAX_EXTRA)
+  })
+  it('counts earned points before using the weekly extra', () => {
+    const days = [{ date: 'a', points: 35 }, { date: 'b', points: 30 }, { date: 'c', points: 10 }]
+    expect(weekOver(days, 25, () => 0)).toBe(15)
+    expect(weekOver(days, 25, (d) => (d === 'a' ? 4 : 0))).toBe(11)
+  })
+  it('leaves today and empty days out of what is usual', () => {
+    const days = [day('1', { burned: 2000 }), day('2'), day('3', { burned: 2200 }), day('4', { burned: 90 })]
+    expect(usual(days, 'burned')).toBe(2100)
+    expect(usual(days, 'burned', 3)).toBeNull()
+    expect(usual(days, 'steps')).toBeNull()
+  })
+  it('compares only full days that have both numbers', () => {
+    const days = [day('1', { burned: 2000 }), day('2', { burned: 2400 }), day('3'), day('4', { burned: 500 })]
+    const food = [{ date: '1', calories: 1800, entries: 3 }, { date: '2', calories: null, entries: 0 }, { date: '3', calories: 1500, entries: 1 }, { date: '4', calories: 900, entries: 2 }]
+    expect(eatenAndBurned(food, days)).toEqual({ list: [{ date: '1', eaten: 1800, burned: 2000 }], eaten: 1800, burned: 2000 })
+    expect(eatenAndBurned([], days).eaten).toBeNull()
+  })
+  it('uses the watch for the suggestion only when it makes sense', () => {
+    const me = { weightKg: 70, heightCm: 165, age: 30, sex: 'female' as const, activity: 'light' as const, goal: 'maintain' as const }
+    expect(suggestCalories({ ...me, burned: 2300 })).toMatchObject({ fromWatch: true, maintain: 2300, target: 2300 })
+    expect(suggestCalories({ ...me, burned: 2300, stage: 'tri2' })).toMatchObject({ maintain: 2640 })
+    // Never under the lowest amount, whatever the watch says.
+    expect(suggestCalories({ ...me, burned: 1500, goal: 'lose', paceLb: 2 })).toMatchObject({ target: 1200, floorUsed: true })
+    for (const burned of [400, 9000, null]) expect(suggestCalories({ ...me, burned })).toEqual(suggestCalories(me))
+  })
 })
