@@ -14,6 +14,7 @@ export const DIETS = [
   { key: 'pescatarian', label: 'Pescatarian' },
   { key: 'keto', label: 'Keto' },
   { key: 'low_carb', label: 'Low carb' },
+  { key: 'diabetic', label: 'Diabetic friendly' },
   { key: 'low_sodium', label: 'Low sodium' },
   { key: 'high_protein', label: 'High protein' },
   { key: 'mediterranean', label: 'Mediterranean' },
@@ -41,6 +42,13 @@ export const DIET_GOALS: Record<DietKey, NutrientGoal[]> = {
   low_carb: [
     { key: 'carbs', kind: 'max', amount: 130 },
     { key: 'fiber', kind: 'min', amount: 25 },
+  ],
+  // The daily values from the US label. No carb limit, because the right amount is different for each person.
+  diabetic: [
+    { key: 'fiber', kind: 'min', amount: 28 },
+    { key: 'addedSugar', kind: 'max', amount: 50 },
+    { key: 'satFat', kind: 'max', amount: 20 },
+    { key: 'sodium', kind: 'max', amount: 2300 },
   ],
   low_sodium: [{ key: 'sodium', kind: 'max', amount: 1500 }],
   high_protein: [{ key: 'protein', kind: 'min', amount: 100 }],
@@ -81,6 +89,7 @@ export function ageOn(birthDate: string, today: string): number {
 }
 
 export const DOCTOR_TEXT = 'We show nutrition only here. Please talk to your doctor about weight and calories.'
+export const DIABETIC_TEXT = 'Carb needs are different for everyone, so this does not set a carb limit. Ask your doctor or dietitian for yours, then add it below. Do not use this app to work out insulin.'
 export const MEDICAL_TEXT = 'This app gives estimates and is not medical advice.'
 
 /** True when weight targets and calorie cuts must stay off. */

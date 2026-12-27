@@ -534,3 +534,18 @@ test('calories can be a daily nutrient goal', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('of 1900 max')).toBeVisible()
 })
+
+test('the diabetic friendly diet shows carbs at each meal and points out added sugar', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/goals')
+  await page.getByLabel('Way of eating').selectOption('diabetic')
+  await expect(page.getByText('this does not set a carb limit')).toBeVisible()
+  await expect(page.getByLabel('Added Sugars at most in g')).toHaveValue('50')
+  await page.getByRole('button', { name: 'Save goals' }).last().click()
+  await expect(page.getByText('Goals saved.')).toBeVisible()
+  // One cup of the test lemonade has 24 g of added sugar.
+  await page.goto('/food/usda:00049000006346')
+  await expect(page.getByText('High in added sugar')).toBeVisible()
+  await page.locator('[data-log]').click()
+  await expect(page.locator('[data-meal]').filter({ hasText: '26 g carbs' })).toHaveCount(1)
+})

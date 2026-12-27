@@ -199,7 +199,8 @@ export async function foodRoutes(app: FastifyInstance) {
         .leftJoin(s.familyMembers, eq(s.familyMembers.personId, s.people.id))
         .where(or(eq(s.people.userId, u.id), eq(s.people.managedBy, u.id), sql`${s.familyMembers.familyId} in (select family_id from family_members where person_id = ${u.personId})`)),
     ])
-    const check = (p: (typeof folks)[number]) => checkFood(food, { allergens: p.allergens, customIngredients: p.custom, diet: p.diet })
+    const addedSugar = nutrientsFor(food, { qty: 1, unit: 'serving' })?.addedSugar ?? null
+    const check = (p: (typeof folks)[number]) => checkFood({ ...food, addedSugar }, { allergens: p.allergens, customIngredients: p.custom, diet: p.diet })
     const me = folks.find((p) => p.id === personId)!
     return {
       food,

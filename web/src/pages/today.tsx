@@ -446,7 +446,10 @@ function MealCard({ day, meal, onEdit }: { day: Day; meal: Meal; onEdit: (id: st
   const nav = useNavigate()
   const list = day.entries.filter((e) => e.meal === meal)
   const pts = list.reduce((t, e) => t + (e.points ?? 0), 0)
-  const cal = sumNutrients(list.map((e) => e.nutrients)).total.calories
+  const { total: sum, missing } = sumNutrients(list.map((e) => e.nutrients))
+  const cal = sum.calories
+  // Carbs at each meal matter most with diabetes.
+  const carbs = day.goals.diet === 'diabetic' && (sum.carbs === null ? 'carbs not listed' : `${formatNumber(sum.carbs, 0)} g carbs${missing.carbs ? ', some not listed' : ''}`)
   const planned = openPlan(day).filter((i) => i.meal === meal)
   const [open, setOpen] = useState<PlanItem | null>(null)
   const [busy, setBusy] = useState(false)
@@ -473,7 +476,7 @@ function MealCard({ day, meal, onEdit }: { day: Day; meal: Meal; onEdit: (id: st
           <H2>{mealName(meal)}</H2>
           {list.length > 0 && (
             <p className="text-dim text-[15px] font-semibold">
-              {[s.points && `${pts} ${pts === 1 ? 'point' : 'points'}`, s.calories && cal !== null && `${formatNumber(cal, 0)} calories`].filter(Boolean).join(', ')}
+              {[s.points && `${pts} ${pts === 1 ? 'point' : 'points'}`, s.calories && cal !== null && `${formatNumber(cal, 0)} calories`, carbs].filter(Boolean).join(', ')}
             </p>
           )}
         </div>

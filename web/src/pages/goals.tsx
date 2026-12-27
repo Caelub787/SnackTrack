@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { type ReactNode, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ALLERGENS } from '@shared/allergens.ts'
-import { ACTIVITY, type ActivityKey, ageOn, DIET_GOALS, type DietKey, DIETS, DOCTOR_TEXT, isProtected, kgToLb, lbToKg, MEDICAL_TEXT, type NutrientGoal, suggestCalories } from '@shared/goals.ts'
+import { ACTIVITY, type ActivityKey, ageOn, DIABETIC_TEXT, DIET_GOALS, type DietKey, DIETS, DOCTOR_TEXT, isProtected, kgToLb, lbToKg, MEDICAL_TEXT, type NutrientGoal, suggestCalories } from '@shared/goals.ts'
 import { formatNumber, nutrientInfo, type NutrientKey, NUTRIENTS } from '@shared/nutrition.ts'
 import { suggestPointsBudget } from '@shared/points.ts'
 import type { Access, Goals } from '@shared/types.ts'
@@ -201,6 +201,7 @@ function Form({ d }: { d: Data }) {
               ))}
             </Select>
           </Field>
+          {g.diet === 'diabetic' && <Alert look="info">{DIABETIC_TEXT}</Alert>}
           <div>
             <p className="mb-2 font-bold">Allergies and things to avoid</p>
             <div className="flex flex-wrap gap-2">

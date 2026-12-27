@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { checkFood, NO_INFO_TEXT, NONE_FOUND_TEXT } from '../../shared/allergens.ts'
 import { displayBarcode, expandUpcE, normalizeBarcode, normalizeDataBarcode } from '../../shared/barcode.ts'
 import { addDays, isDate, todayIn, weekStart } from '../../shared/dates.ts'
-import { ageOn, isProtected, restingCalories, suggestCalories } from '../../shared/goals.ts'
+import { DIET_GOALS, ageOn, isProtected, restingCalories, suggestCalories } from '../../shared/goals.ts'
 import * as N from '../../shared/nutrition.ts'
 import { calcPoints, suggestPointsBudget } from '../../shared/points.ts'
 import { isZeroByDefault } from '../../shared/produce.ts'
@@ -203,6 +203,15 @@ describe('allergy and diet warnings', () => {
     expect(texts(check('Sugar, milk', r([], [], 'vegan')))).toEqual(['May not be vegan'])
     expect(texts(check('Pork, salt', r([], [], 'halal')))).toEqual(['May not be halal'])
     expect(texts(check('Beans, corn', r([], [], 'vegan')))).toEqual([])
+  })
+  it('points out a lot of added sugar for the diabetic friendly diet only', () => {
+    const f = (addedSugar: number | null) => ({ name: 'Soda', ingredients: 'Water, sugar', allergens: null, addedSugar })
+    expect(texts(checkFood(f(10), r([], [], 'diabetic')))).toEqual(['High in added sugar'])
+    expect(texts(checkFood(f(9), r([], [], 'diabetic')))).toEqual([])
+    expect(checkFood(f(null), r([], [], 'diabetic'))).toMatchObject({ warnings: [], message: 'No match found, always check the label' })
+    expect(texts(checkFood(f(40), r([])))).toEqual([])
+    // A carb limit is for the person and their doctor to pick.
+    expect(DIET_GOALS.diabetic.some((g) => g.key === 'carbs')).toBe(false)
   })
 })
 

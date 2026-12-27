@@ -120,7 +120,7 @@ export function escapeRegex(s: string) {
 }
 
 export function checkFood(
-  food: { name: string; ingredients: string | null; allergens: string[] | null },
+  food: { name: string; ingredients: string | null; allergens: string[] | null; /** Added sugar in one serving, in grams. */ addedSugar?: number | null },
   r: Restrictions,
 ): WarningResult {
   const listed = food.allergens ?? []
@@ -169,6 +169,10 @@ export function checkFood(
       break
     case 'dairy_free':
       if ((listed.includes('milk') || hasTerm(body, 'milk')) && !warnings.some((w) => w.key === 'milk')) diet('Contains dairy')
+      break
+    case 'diabetic':
+      // US labels call 20% of the daily value or more "high", which is 10 g. A missing value says nothing.
+      if ((food.addedSugar ?? 0) >= 10) diet('High in added sugar')
       break
     case 'halal':
       if (test(`${PORK}|alcohol|wine|beer|rum|gelatin`).test(body.replace(/\b(?:sugar alcohols?|turkey (?:ham|bacon)|beef bacon|wine vinegar)\b/gi, ' ')))
