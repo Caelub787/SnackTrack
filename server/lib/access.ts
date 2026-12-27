@@ -1,7 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm'
 import type { Access, Goals, Person } from '../../shared/types.ts'
 import { DEFAULT_SETTINGS } from '../../shared/types.ts'
-import { isProtected } from '../../shared/goals.ts'
+import { calorieFloor, isProtected } from '../../shared/goals.ts'
 import { todayIn } from '../../shared/dates.ts'
 import { db, schema as s } from '../db/index.ts'
 import type { AuthUser } from './auth.ts'
@@ -89,14 +89,16 @@ export async function loadGoals(personId: string): Promise<GoalsRow> {
 
 /** What a viewer may see of someone's goals. Body details never go to family. */
 export function viewGoals(g: GoalsRow, person: PersonRow, access: Access): { goals: Goals; protected: boolean } {
-  const prot = isProtected(g, todayIn(person.timeZone))
+  const today = todayIn(person.timeZone)
+  const prot = isProtected(g, today)
+  const floor = calorieFloor(g, today)
   const { personId: _p, ...rest } = g
   const goals = rest as Goals
   if (prot) {
     goals.goal = 'maintain'
     goals.targetWeightKg = null
     goals.targetDate = null
-    goals.dailyCalories = null
+    if (floor === null || (goals.dailyCalories ?? 0) < floor) goals.dailyCalories = null
     goals.dailyPoints = null
     goals.weeklyExtraPoints = 0
   }

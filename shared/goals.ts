@@ -97,6 +97,16 @@ export function isProtected(p: { birthDate: string | null; pregnant: boolean }, 
   return p.pregnant || (p.birthDate !== null && ageOn(p.birthDate, today) < 18)
 }
 
+/** The lowest daily calorie goal while pregnant or breastfeeding, so it can never be a cut. */
+export const PREGNANT_FLOOR = 1800
+export const PREGNANT_TEXT = `Weight goals are off here. You can still set daily calories, ${PREGNANT_FLOOR} or more. Ask your doctor what is right for you.`
+
+/** The lowest daily calories this person may set, or null when they may not set any (under 18). */
+export function calorieFloor(p: { birthDate: string | null; pregnant: boolean }, today: string): number | null {
+  if (p.birthDate !== null && ageOn(p.birthDate, today) < 18) return null
+  return p.pregnant ? PREGNANT_FLOOR : 500
+}
+
 /** Mifflin St Jeor resting calories. */
 export function restingCalories(weightKg: number, heightCm: number, age: number, sex: Sex): number {
   return 10 * weightKg + 6.25 * heightCm - 5 * age + (sex === 'male' ? 5 : -161)

@@ -225,4 +225,15 @@ describe('goals keep people safe', () => {
     const r = await goals(c, { pregnant: true, goal: 'maintain', dailyCalories: null, targetWeightKg: null })
     expect(r.body).toMatchObject({ protected: true, goals: { dailyCalories: null, dailyPoints: null } })
   })
+  it('lets a pregnant adult set daily calories, but never a low number', async () => {
+    const c = await signUp(app)
+    const adult = { pregnant: true, birthDate: '1990-01-01' }
+    expect((await goals(c, { ...adult, dailyCalories: 2200, dailyPoints: 40 })).body).toMatchObject({ protected: true, goals: { dailyCalories: 2200, dailyPoints: null, goal: 'maintain' } })
+    expect((await c.ok(c.get(`/api/people/${c.personId}/day/${DAY}`))).goals.dailyCalories).toBe(2200)
+    expect((await goals(c, { ...adult, dailyCalories: 1799 })).body.error).toBe('too_low')
+    // The nutrient list is no way around it.
+    expect((await goals(c, { ...adult, dailyCalories: null, nutrientGoals: [{ key: 'calories', kind: 'max', amount: 1200 }] })).body.error).toBe('too_low')
+    expect((await goals(c, { ...adult, targetWeightKg: 50 })).body.error).toBe('protected')
+    expect((await goals(c, { pregnant: true, birthDate: addDays(DAY, -365 * 16), dailyCalories: 2200 })).body.error).toBe('protected')
+  })
 })

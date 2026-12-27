@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { LIMITS } from '../../shared/config.ts'
 import { addDays, todayIn, weekStart } from '../../shared/dates.ts'
-import { ageOn, isProtected } from '../../shared/goals.ts'
+import { ageOn, calorieFloor, isProtected } from '../../shared/goals.ts'
 import { emptyNutrients, nutrientsFor, type FoodData, type Nutrients } from '../../shared/nutrition.ts'
 import { calcPoints } from '../../shared/points.ts'
 import type { Day, Entry, Progress } from '../../shared/types.ts'
@@ -139,7 +139,9 @@ export async function peopleRoutes(app: FastifyInstance) {
       b.nutrientGoals = b.nutrientGoals.filter((n) => n !== most)
     }
     if (isProtected(b, today)) {
-      if (b.goal === 'lose' || b.targetWeightKg !== null || b.dailyCalories !== null) throw new HttpError(400, 'protected', 'Weight goals and calorie limits are only for people 18 and older who are not pregnant or breastfeeding. Please talk to your doctor.')
+      const floor = calorieFloor(b, today)
+      if (floor !== null && b.dailyCalories !== null && b.dailyCalories < floor) throw new HttpError(400, 'too_low', `Daily calories need to be ${floor} or more while pregnant or breastfeeding. Please ask your doctor what is right for you.`)
+      if (b.goal === 'lose' || b.targetWeightKg !== null || (floor === null && b.dailyCalories !== null)) throw new HttpError(400, 'protected', floor === null ? 'Weight goals and calorie limits are only for people 18 and older. Please talk to your doctor.' : 'Weight goals are off while pregnant or breastfeeding. Please talk to your doctor.')
       b.dailyPoints = null
       b.weeklyExtraPoints = 0
       b.targetDate = null

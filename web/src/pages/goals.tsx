@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { type ReactNode, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { ALLERGENS } from '@shared/allergens.ts'
-import { ACTIVITY, type ActivityKey, ageOn, DIABETIC_TEXT, DIET_GOALS, type DietKey, DIETS, DOCTOR_TEXT, isProtected, kgToLb, lbToKg, MEDICAL_TEXT, type NutrientGoal, suggestCalories } from '@shared/goals.ts'
+import { ACTIVITY, type ActivityKey, ageOn, calorieFloor, DIABETIC_TEXT, DIET_GOALS, type DietKey, DIETS, DOCTOR_TEXT, isProtected, kgToLb, lbToKg, MEDICAL_TEXT, type NutrientGoal, PREGNANT_FLOOR, PREGNANT_TEXT, suggestCalories } from '@shared/goals.ts'
 import { formatNumber, nutrientInfo, type NutrientKey, NUTRIENTS } from '@shared/nutrition.ts'
 import { suggestPointsBudget } from '@shared/points.ts'
 import type { Access, Goals } from '@shared/types.ts'
@@ -42,6 +42,7 @@ function Form({ d }: { d: Data }) {
   const [custom, setCustom] = useState('')
   const set = (x: Partial<Goals>) => setG((o) => ({ ...o, ...x }))
   const safe = isProtected(g, today)
+  const canSetCalories = calorieFloor(g, today) !== null
   const kg = weight === null ? null : us ? lbToKg(weight) : weight
   const age = g.birthDate ? ageOn(g.birthDate, today) : null
   const ready = !safe && kg && g.heightCm && age !== null && g.sex
@@ -59,7 +60,7 @@ function Form({ d }: { d: Data }) {
     setError('')
     try {
       const body = { ...g, dailyCalories: autoCalories, dailyPoints: autoPoints, ...use }
-      if (safe) Object.assign(body, { goal: g.goal === 'lose' ? 'maintain' : g.goal, targetWeightKg: null, targetDate: null, dailyCalories: null, dailyPoints: null, weeklyExtraPoints: 0 })
+      if (safe) Object.assign(body, { goal: g.goal === 'lose' ? 'maintain' : g.goal, targetWeightKg: null, targetDate: null, dailyCalories: canSetCalories ? g.dailyCalories : null, dailyPoints: null, weeklyExtraPoints: 0 })
       await put(`/api/people/${p.id}/goals`, { ...body, nutrientGoals: g.nutrientGoals.filter((n) => n.amount !== null) })
       if (!safe) set({ dailyCalories: body.dailyCalories, dailyPoints: body.dailyPoints })
       if (!safe && kg && Math.abs(kg - (d.latestWeightKg ?? 0)) > 0.05) await put(`/api/people/${p.id}/weight/${today}`, { kg })
@@ -79,9 +80,26 @@ function Form({ d }: { d: Data }) {
           <Field label="Birth date">
             <Input type="date" max={today} min="1900-01-01" value={g.birthDate ?? ''} onChange={(e) => set({ birthDate: e.target.value || null })} />
           </Field>
-          <Toggle on={g.pregnant} onChange={(pregnant) => set({ pregnant })} label="Pregnant or breastfeeding" />
+          <Toggle on={g.pregnant} onChange={(pregnant) => set({ pregnant, ...(pregnant && (g.dailyCalories ?? 0) < PREGNANT_FLOOR && { dailyCalories: null }) })} label="Pregnant or breastfeeding" />
           {safe ? (
-            <Alert look="info">{DOCTOR_TEXT}</Alert>
+            <>
+              <Alert look="info">{canSetCalories ? PREGNANT_TEXT : DOCTOR_TEXT}</Alert>
+              {canSetCalories && (
+                <>
+                  <Field label="Daily calories">
+                    <NumberInput inputMode="numeric" value={g.dailyCalories} onChange={(v) => set({ dailyCalories: v === null ? null : Math.round(v) })} className="num text-[18px]" />
+                  </Field>
+                  {error && (
+                    <div className="lg:hidden">
+                      <Alert>{error}</Alert>
+                    </div>
+                  )}
+                  <Button type="submit" wide busy={busy} className="lg:hidden">
+                    Save goals
+                  </Button>
+                </>
+              )}
+            </>
           ) : (
             <>
               <Field label="Sex" hint="The calorie formula needs this.">
@@ -242,12 +260,12 @@ function Form({ d }: { d: Data }) {
           <Field label={us ? 'Water in fluid ounces' : 'Water in ml'}>
             <NumberInput inputMode="numeric" value={us ? Math.round(g.waterMl / 29.5735) : g.waterMl} onChange={(v) => set({ waterMl: Math.round((v ?? 0) * (us ? 29.5735 : 1)) })} />
           </Field>
-          {!safe && g.dailyCalories !== null && <GoalRow goal={{ key: 'calories', kind: 'max', amount: g.dailyCalories }} onChange={(x) => set({ dailyCalories: Math.round(x.amount) })} onRemove={() => set({ dailyCalories: null })} />}
+          {canSetCalories && g.dailyCalories !== null && <GoalRow word={safe ? 'a day' : undefined} goal={{ key: 'calories', kind: 'max', amount: g.dailyCalories }} onChange={(x) => set({ dailyCalories: Math.round(x.amount) })} onRemove={() => set({ dailyCalories: null })} />}
           {g.nutrientGoals.map((n, i) => (
             <GoalRow key={`${n.key}${n.kind}`} goal={n} onChange={(x) => set({ nutrientGoals: g.nutrientGoals.map((o, k) => (k === i ? x : o)) })} onRemove={() => set({ nutrientGoals: g.nutrientGoals.filter((_, k) => k !== i) })} />
           ))}
           <AddGoal
-            calories={!safe}
+            calories={canSetCalories}
             used={g.dailyCalories === null ? g.nutrientGoals : [...g.nutrientGoals, { key: 'calories', kind: 'max', amount: g.dailyCalories }]}
             // At most this many calories is the same number as "Daily calories", so it lives there.
             onAdd={(n) => set(n.key === 'calories' && n.kind === 'max' ? { dailyCalories: Math.round(n.amount) } : { nutrientGoals: [...g.nutrientGoals, n] })}
@@ -274,14 +292,14 @@ function mergeDiet(now: NutrientGoal[], from: DietKey, to: DietKey): NutrientGoa
   const kept = now.filter((n) => !old.some((o) => o.key === n.key && o.kind === n.kind && o.amount === n.amount))
   return [...kept, ...DIET_GOALS[to].filter((n) => !kept.some((k) => k.key === n.key && k.kind === n.kind))]
 }
-function GoalRow({ goal, onChange, onRemove }: { goal: NutrientGoal; onChange: (g: NutrientGoal) => void; onRemove: () => void }): ReactNode {
+function GoalRow({ goal, word = goal.kind === 'min' ? 'at least' : 'at most', onChange, onRemove }: { goal: NutrientGoal; word?: string; onChange: (g: NutrientGoal) => void; onRemove: () => void }): ReactNode {
   const n = nutrientInfo(goal.key)
   return (
     <div className="flex items-center gap-2">
       <span className="min-w-0 flex-1 font-bold">
-        {n.label} <span className="text-dim font-semibold">{goal.kind === 'min' ? 'at least' : 'at most'}</span>
+        {n.label} <span className="text-dim font-semibold">{word}</span>
       </span>
-      <NumberInput aria-label={`${n.label} ${goal.kind === 'min' ? 'at least' : 'at most'} in ${n.unit}`} value={goal.amount} onChange={(v) => onChange({ ...goal, amount: v ?? 0 })} className="num w-24 min-w-0 text-right" />
+      <NumberInput aria-label={`${n.label} ${word} in ${n.unit}`} value={goal.amount} onChange={(v) => onChange({ ...goal, amount: v ?? 0 })} className="num w-24 min-w-0 text-right" />
       <span className="w-9 font-bold">{n.unit}</span>
       <IconButton icon="close" label={`Remove the ${n.label} goal`} onClick={onRemove} />
     </div>

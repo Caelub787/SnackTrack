@@ -549,3 +549,20 @@ test('the diabetic friendly diet shows carbs at each meal and points out added s
   await page.locator('[data-log]').click()
   await expect(page.locator('[data-meal]').filter({ hasText: '26 g carbs' })).toHaveCount(1)
 })
+
+test('a daily calorie goal can be set while pregnant', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/goals')
+  await page.getByLabel('Daily calories').fill('1500')
+  await page.getByRole('switch', { name: 'Pregnant or breastfeeding' }).click()
+  // A low number from before is taken out.
+  await expect(page.getByLabel('Daily calories')).toHaveValue('')
+  await page.getByLabel('Daily calories').fill('1500')
+  await page.getByRole('button', { name: 'Save goals' }).last().click()
+  await expect(page.getByText('need to be 1800 or more').last()).toBeVisible()
+  await page.getByLabel('Daily calories').fill('2200')
+  await page.getByRole('button', { name: 'Save goals' }).last().click()
+  await expect(page.getByText('Goals saved.')).toBeVisible()
+  await page.goto('/')
+  await expect(page.getByText('0 of 2200 calories used')).toBeVisible()
+})

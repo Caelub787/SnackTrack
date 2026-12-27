@@ -210,7 +210,8 @@ function DayBody({ day, mine, stale }: { day: Day; mine?: boolean; stale: unknow
 function Summary({ day, points, calories, unknown, missingCal }: { day: Day; points: number; calories: number; unknown: number; missingCal: number }) {
   const s = useSettings()
   const g = day.goals
-  const mainPoints = s.points
+  // Points goals are off while pregnant, so a calorie goal takes the main spot.
+  const mainPoints = s.points && !(day.protected && s.calories && g.dailyCalories !== null)
   const goal = mainPoints ? g.dailyPoints : g.dailyCalories
   const used = mainPoints ? points : calories
   const left = goal === null ? null : goal - used
@@ -293,7 +294,7 @@ function Nutrients({ day, total, missing }: { day: Day; total: ReturnType<typeof
                 <span className="font-bold">{n.label.replace('Total ', '').replace('Dietary ', '').replace('Carbohydrate', 'Carbs')}</span>
                 <span className="font-semibold">
                   {day.entries.length ? formatNutrient(k, v) : `0 ${n.unit}`}
-                  {g && <span className="text-dim">{g.kind === 'min' ? ` of ${g.amount}+` : ` of ${g.amount} max`}</span>}
+                  {g && <span className="text-dim">{g.kind === 'min' ? ` of ${g.amount}+` : k === 'calories' && day.protected ? ` of ${g.amount}` : ` of ${g.amount} max`}</span>}
                 </span>
               </div>
               {g && <Bar value={(v ?? 0) / (g.amount || 1)} color={g.kind === 'min' ? '#19c5ae' : '#ffc23d'} />}
