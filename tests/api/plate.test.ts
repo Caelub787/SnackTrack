@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { db, schema as s } from '../../server/db/index.ts'
-import { env } from '../../server/env.ts'
-import { plateScore, readAnswer } from '../../server/food/plate.ts'
+import { cleanKey, env } from '../../server/env.ts'
+import { plateScore, readAnswer, setupProblem } from '../../server/food/plate.ts'
 import { packNutrients } from '../../server/food/usda.ts'
 import { clearAllLimits } from '../../server/lib/limits.ts'
 import { LIMITS } from '../../shared/config.ts'
@@ -61,6 +61,18 @@ describe('meal photos', () => {
     expect(await ask()).toBe('ai_setup')
     fake.state.ai = () => ({ hang: true })
     expect(await ask()).toBe('ai_busy')
+  })
+  it('says which setting is wrong without showing the key', () => {
+    expect(setupProblem(401, [10000])).toContain('CLOUDFLARE_API_TOKEN')
+    expect(setupProblem(400, [7003])).toContain('CLOUDFLARE_ACCOUNT_ID')
+    expect(setupProblem(403, [5035])).toContain('paid plan')
+    expect(setupProblem(403, [])).toContain('error 403')
+    expect(setupProblem(500, [])).toBeNull()
+    env.aiToken = 'a'.repeat(32)
+    env.aiAccount = 'secret-token'
+    expect(setupProblem(401, [10000])).toContain('swapped')
+    for (const [status, code] of [[401, 10000], [403, 9109], [404, 7003]] as const) expect(setupProblem(status, [code])).not.toMatch(/secret-token|aaaa/)
+    expect(cleanKey('Bearer "abc_1" ')).toBe('abc_1')
   })
   it('asks once more in a simpler way when the strict form is turned down', async () => {
     const c = await signUp(app)

@@ -7,6 +7,8 @@ function need(name: string): string {
   return v
 }
 const opt = (name: string) => process.env[name]?.trim() || null
+/** Takes off things that are easy to copy by mistake along with a key. */
+export const cleanKey = (v: string | null) => v?.replace(/^(authorization:\s*)?(bearer\s+)?/i, '').replace(/["'`\s]/g, '') || null
 
 export const env = {
   isProd,
@@ -19,8 +21,8 @@ export const env = {
   usdaKey: opt('USDA_API_KEY'),
   brevoKey: opt('BREVO_API_KEY'),
   emailFrom: opt('EMAIL_FROM'),
-  aiAccount: opt('CLOUDFLARE_ACCOUNT_ID'),
-  aiToken: opt('CLOUDFLARE_API_TOKEN'),
+  aiAccount: cleanKey(opt('CLOUDFLARE_ACCOUNT_ID')),
+  aiToken: cleanKey(opt('CLOUDFLARE_API_TOKEN')),
   /** Only tests change these. */
   offUrl: opt('OFF_BASE_URL') ?? 'https://world.openfoodfacts.org',
   usdaUrl: opt('USDA_BASE_URL') ?? 'https://api.nal.usda.gov/fdc/v1',

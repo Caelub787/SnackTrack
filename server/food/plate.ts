@@ -58,6 +58,18 @@ export function readAnswer(raw: unknown): Guess[] | null {
 
 const busy = () => new HttpError(500, 'ai_busy', 'The photo reader is busy right now. Please try again in a minute.')
 
+/** Says which setting to fix. It never shows any part of the key. */
+export function setupProblem(status: number, codes: number[]): string | null {
+  if (codes.includes(5035)) return 'Cloudflare now wants a paid plan for this photo reader, so it is off for now. Do not pay for it. Tell whoever runs this app.'
+  if (/^[0-9a-f]{32}$/i.test(env.aiToken ?? '') && !/^[0-9a-f]{32}$/i.test(env.aiAccount ?? '')) return 'The two Cloudflare settings look swapped. The Account ID goes in CLOUDFLARE_ACCOUNT_ID and the token goes in CLOUDFLARE_API_TOKEN.'
+  // 7000 and 7003 mean that the address, which holds the Account ID, is wrong.
+  if (status === 404 || codes.some((c) => c === 7000 || c === 7003)) return 'Cloudflare could not find that account. Check CLOUDFLARE_ACCOUNT_ID.'
+  const seen = `Cloudflare error ${codes[0] ?? status}`
+  if (status === 401) return `Cloudflare did not accept the token. Make a new Workers AI token and put it in CLOUDFLARE_API_TOKEN. (${seen})`
+  if (status === 403) return `The token does not match this account, or is not allowed to use Workers AI. (${seen})`
+  return null
+}
+
 export async function lookAtPlate(jpeg: string): Promise<Guess[]> {
   if (!aiReady()) throw new HttpError(404, 'ai_off', 'Reading meal photos is not set up yet.')
   const ask = async (withSchema: boolean) => {
@@ -85,12 +97,13 @@ export async function lookAtPlate(jpeg: string): Promise<Guess[]> {
   }
   let r = await ask(true)
   // The prompt asks for the same shape, so it still works if the strict form is turned down.
-  if (r.status === 400) r = await ask(false)
+  if (r.status === 400 && !r.body?.errors?.some?.((e: any) => e?.code === 7003)) r = await ask(false)
   if (r.status !== 200) {
     // 4006 is "daily free amount used up". Other 429 answers only mean that they are busy.
     const codes = (Array.isArray(r.body?.errors) ? r.body.errors : []).map((e: any) => [e?.code, String(e?.message ?? '')])
     if (codes.some(([code, m]: [number, string]) => code === 4006 || /daily free|neurons/i.test(m))) throw new HttpError(429, 'ai_used_up', 'The free photo reads for today are used up. They start over tomorrow. You can still search or scan.')
-    if (r.status === 401 || r.status === 403) throw new HttpError(500, 'ai_setup', 'The photo reader did not accept our key. Whoever runs this app needs to check it.')
+    const why = setupProblem(r.status, codes.map(([code]: [number]) => code))
+    if (why) throw new HttpError(500, 'ai_setup', why)
     throw busy()
   }
   const out = r.body?.result ?? r.body
