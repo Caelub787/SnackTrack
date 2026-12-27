@@ -16,3 +16,28 @@ test('the camera reads a barcode and it is logged with one tap', async ({ page }
   await page.locator('[data-log]').click()
   await expect(entries(page)).toHaveCount(1)
 })
+
+test.describe('on an iPhone', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1' })
+  test('the camera is asked for once, not on every scan', async ({ page }) => {
+    await page.addInitScript(() => {
+      const w = window as any
+      const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+      w.streams = []
+      navigator.mediaDevices.getUserMedia = async (c) => {
+        const s = await real(c)
+        w.streams.push(s)
+        return s
+      }
+    })
+    const state = () => page.evaluate(() => (window as any).streams.map((s: MediaStream) => [s.getVideoTracks()[0]!.readyState, s.getVideoTracks()[0]!.enabled]))
+    await signUp(page)
+    const nav = page.getByRole('navigation', { name: 'Main' }).filter({ visible: true })
+    for (let i = 0; i < 2; i++) {
+      await nav.getByRole('link', { name: 'Scan' }).click()
+      await expect(page).toHaveURL(/\/food\//, { timeout: 20_000 })
+      // Paused between scans, and still the same one.
+      await expect.poll(state).toEqual([['live', false]])
+    }
+  })
+})

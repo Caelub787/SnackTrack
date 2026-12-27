@@ -11,6 +11,7 @@ import { PEEK_EDGE } from '../chip/scenes.ts'
 import { VIEW } from '../chip/ChipSvg.tsx'
 import { findSavedByBarcode, qc, remember, useActive } from '../data.ts'
 import { TargetNote } from '../food.tsx'
+import { closeCamera, isInstalled, isIos, openCamera } from '../scan/camera.ts'
 import { getDetector, readPhoto } from '../scan/reader.ts'
 import { buzz, pop } from '../sound.ts'
 import { spring } from '../motion.ts'
@@ -183,9 +184,31 @@ export function Scan() {
             {reading ? 'Reading the photo...' : 'Use a photo of the barcode'}
             <input type="file" accept="image/*" className="sr-only" disabled={reading} onChange={(e) => (void onPhoto(e.target.files?.[0]), (e.target.value = ''))} />
           </label>
+          {isIos() && <AskingTip />}
         </Card>
       </div>
     </Page>
+  )
+}
+
+/** Only on iPhones, which forget the answer. */
+function AskingTip() {
+  return (
+    <details className="text-[15px]">
+      <summary className="text-brand-text flex min-h-11 cursor-pointer items-center font-bold">Does it keep asking for the camera?</summary>
+      {isInstalled() ? (
+        <div className="text-dim grid gap-2 font-semibold">
+          <p>An iPhone asks once each time you open an app from the home screen. After you tap Allow, it should not ask again until you close the app.</p>
+          <p>To stop it, open the Settings app, then Apps, Safari, Camera, and pick Allow. This lets every website use the camera without asking, so only do it if you are fine with that.</p>
+        </div>
+      ) : (
+        <ol className="text-dim list-decimal pl-5 font-semibold">
+          <li>Tap the button next to the web address.</li>
+          <li>Tap Website Settings. It can be under the three dots.</li>
+          <li>Set Camera to Allow.</li>
+        </ol>
+      )}
+    </details>
   )
 }
 
@@ -205,7 +228,7 @@ function Camera({ onFound }: { onFound: (code: string, format: string) => void }
     let over = false
     let timer: ReturnType<typeof setTimeout>
     const stop = () => {
-      stream?.getTracks().forEach((t) => t.stop())
+      if (stream) closeCamera(stream)
       stream = null
       track.current = null
       if (video.current) video.current.srcObject = null
@@ -218,7 +241,7 @@ function Camera({ onFound }: { onFound: (code: string, format: string) => void }
       const reader = getDetector()
       reader.catch(() => {})
       try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } })
+        stream = await openCamera()
       } catch (e: any) {
         if (!over) setProblem(e?.name === 'NotAllowedError' || e?.name === 'SecurityError' ? 'denied' : e?.name === 'NotReadableError' ? 'busy' : 'none')
         return
@@ -325,7 +348,7 @@ function Camera({ onFound }: { onFound: (code: string, format: string) => void }
 }
 
 function CameraHelp({ problem, retry }: { problem: string; retry: () => void }) {
-  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/mac/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+  const ios = isIos()
   const android = /android/i.test(navigator.userAgent)
   const text: Record<string, [string, ReactNode]> = {
     denied: [

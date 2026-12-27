@@ -74,6 +74,17 @@ export interface Me {
   managed: Person[]
   families: { id: string; name: string; isOwner: boolean }[]
   emailReady: boolean
+  /** Reading photos of meals is set up. */
+  aiReady: boolean
+}
+
+/** One food the AI saw in a photo. The numbers come from `foods`, never from the AI. */
+export interface PlateFood {
+  name: string
+  /** A guess at the weight, or milliliters for a drink. */
+  grams: number | null
+  /** USDA foods that fit, best first. Empty when nothing fits. */
+  foods: Food[]
 }
 
 export interface Entry {

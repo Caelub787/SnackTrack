@@ -3,6 +3,9 @@ import type { FastifyInstance, FastifyReply } from 'fastify'
 import { z } from 'zod'
 import { LIMITS } from '../../shared/config.ts'
 import type { FoodPhoto } from '../../shared/nutrition.ts'
+import { aiReady } from '../env.ts'
+import { readPlate } from '../food/plate.ts'
+import type { PlateFood } from '../../shared/types.ts'
 import { db, schema as s } from '../db/index.ts'
 import { loadRaw } from '../food/lookup.ts'
 import { deleteUserPhoto, findOffPhotos, isJpeg, PHOTO_KEY, photoKey, photoRoom, saveUserPhoto, withPhotos } from '../food/photos.ts'
@@ -22,10 +25,10 @@ async function keyFor(u: AuthUser, foodRef: string) {
   return { food, key }
 }
 
-function readImage(body: unknown): Buffer {
-  const b = parse(z.object({ image: z.string().max(LIMITS.photoMaxBytes * 1.4, 'That photo is too big.').regex(/^[A-Za-z0-9+/]+=*$/, 'That photo could not be read.') }), body)
+function readImage(body: unknown, max: number = LIMITS.photoMaxBytes): Buffer {
+  const b = parse(z.object({ image: z.string().max(max * 1.4, 'That photo is too big.').regex(/^[A-Za-z0-9+/]+=*$/, 'That photo could not be read.') }), body)
   const image = Buffer.from(b.image, 'base64')
-  if (image.length > LIMITS.photoMaxBytes) throw badRequest('That photo is too big.')
+  if (image.length > max) throw badRequest('That photo is too big.')
   if (!isJpeg(image)) throw badRequest('That photo could not be read.')
   return image
 }
@@ -64,6 +67,16 @@ export async function photoRoutes(app: FastifyInstance) {
     const [row] = await db.select({ image: s.personPhotos.image }).from(s.personPhotos).where(eq(s.personPhotos.personId, person.id))
     if (!row) throw notFound('That photo')
     return sendImage(reply, row.image)
+  })
+
+  /* ---------- a photo of a meal ---------- */
+  /** The photo goes to the AI once and is never saved or logged. */
+  app.post('/api/plate', async (req): Promise<{ foods: PlateFood[] }> => {
+    const u = requireUser(req)
+    const image = readImage(req.body, LIMITS.plateMaxBytes)
+    if (!aiReady()) throw notFound('The meal photo reader')
+    limit(`plate:${u.id}`, LIMITS.platesPerDay, 864e5, `You can have ${LIMITS.platesPerDay} meal photos read in a day. You can still search or scan.`)
+    return { foods: await readPlate(image.toString('base64'), u.id) }
   })
 
   /* ---------- food pictures ---------- */

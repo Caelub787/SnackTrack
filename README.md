@@ -111,7 +111,7 @@ The free server goes to sleep after 15 minutes without visitors. The next visit 
 
 **Android:** open the address in Chrome, tap the three dots, then **Add to Home screen** or **Install app**.
 
-Open it from the new icon. The first time you scan, tap **Allow** for the camera.
+Open it from the new icon. The first time you scan, tap **Allow** for the camera. iPhones forget the answer and ask again each time the app is opened. The scan page has a tip for that.
 
 ## If something goes wrong
 
@@ -126,6 +126,18 @@ Open it from the new icon. The first time you scan, tap **Allow** for the camera
 ## For developers
 
 `CLAUDE.md` has the commands, rules, and a map of the code. `DECISIONS.md` says why things are the way they are.
+
+## Reading photos of meals (optional)
+
+This uses Cloudflare Workers AI on their free plan. No card is needed. When the free amount for the day is used up it stops until the next day, and it never charges you.
+
+1. Sign up for free at [dash.cloudflare.com](https://dash.cloudflare.com/sign-up). Stay on the free plan and do not add a card.
+2. Open **Workers AI**, then **Use REST API**.
+3. Press **Create a Workers AI API Token**, then **Create API Token**, and copy it.
+4. Copy the **Account ID** from the same page.
+5. In Render, open the app, then **Environment**. Add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`, and save.
+
+The **Meal photo** button shows up on the home page once both are set. Photos are sent to Cloudflare to be read. The app does not save them.
 
 ## Where the food data comes from
 

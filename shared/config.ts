@@ -29,6 +29,10 @@ export const LIMITS = {
   /** All pictures from people together. New ones stop at this size. */
   photosMaxMb: 80,
   photosPerHour: 20,
+  /** Meal photos that one login can have read in a day, so nobody uses up the free amount for everyone. */
+  platesPerDay: 30,
+  /** A meal photo is a little bigger, so small foods can be seen. It is never saved. */
+  plateMaxBytes: 300_000,
   /** Planned foods kept for one person. Old ones are cleared after `planKeepDays`. */
   plansPerPerson: 1000,
   planKeepDays: 60,

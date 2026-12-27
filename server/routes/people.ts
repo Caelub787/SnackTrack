@@ -131,6 +131,13 @@ export async function peopleRoutes(app: FastifyInstance) {
     const b = parse(goalsInput, req.body)
     const today = todayIn(person.timeZone)
     if (b.birthDate && (b.birthDate > today || ageOn(b.birthDate, today) > 120)) throw badRequest('Please check the birth date.')
+    // "At most" for calories is the same thing as the daily calories, so there is only ever one number.
+    const most = b.nutrientGoals.find((n) => n.key === 'calories' && n.kind === 'max')
+    if (most) {
+      if (b.dailyCalories === null && (most.amount < 500 || most.amount > 10000)) throw badRequest('Daily calories need to be between 500 and 10000.')
+      b.dailyCalories ??= Math.round(most.amount)
+      b.nutrientGoals = b.nutrientGoals.filter((n) => n !== most)
+    }
     if (isProtected(b, today)) {
       if (b.goal === 'lose' || b.targetWeightKg !== null || b.dailyCalories !== null) throw new HttpError(400, 'protected', 'Weight goals and calorie limits are only for people 18 and older who are not pregnant or breastfeeding. Please talk to your doctor.')
       b.dailyPoints = null

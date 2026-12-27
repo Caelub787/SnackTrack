@@ -68,9 +68,9 @@ export async function toBase64(blob: Blob): Promise<string> {
   return btoa(text)
 }
 /** Makes a picture small enough to keep, as a JPEG. This also drops where and when it was taken. */
-export async function shrinkPhoto(file: Blob): Promise<string> {
+export async function shrinkPhoto(file: Blob, sizes: readonly (readonly [number, number])[] = [[480, 0.78], [480, 0.6], [400, 0.5], [320, 0.45], [240, 0.4]], max = MAX_BYTES): Promise<string> {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
-  for (const [side, quality] of [[480, 0.78], [480, 0.6], [400, 0.5], [320, 0.45], [240, 0.4]] as const) {
+  for (const [side, quality] of sizes) {
     const k = Math.min(1, side / Math.max(bitmap.width, bitmap.height))
     const c = document.createElement('canvas')
     c.width = Math.max(1, Math.round(bitmap.width * k))
@@ -80,7 +80,7 @@ export async function shrinkPhoto(file: Blob): Promise<string> {
     g.fillRect(0, 0, c.width, c.height)
     g.drawImage(bitmap, 0, 0, c.width, c.height)
     const blob = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/jpeg', quality))
-    if (blob && blob.size <= MAX_BYTES) {
+    if (blob && blob.size <= max) {
       return toBase64(blob)
     }
   }

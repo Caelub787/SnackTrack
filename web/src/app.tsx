@@ -21,6 +21,7 @@ import { Family, Join, PersonPage } from './pages/family.tsx'
 import { GoalsPage } from './pages/goals.tsx'
 import { Groceries, PlanPage } from './pages/plan.tsx'
 import { Product } from './pages/product.tsx'
+import { PlatePage } from './pages/plate.tsx'
 import { QuickAdd } from './pages/quick.tsx'
 import { EditRecipe, NewRecipe, RecipePage, Recipes } from './pages/recipes.tsx'
 import { Search } from './pages/search.tsx'
@@ -80,6 +81,7 @@ export function App() {
           <Route path="search" element={<Search />} />
           <Route path="scan" element={<Scan />} />
           <Route path="quick" element={<QuickAdd />} />
+          <Route path="/plate" element={<PlatePage />} />
           <Route path="add" element={<AddFood />} />
           <Route path="food/:ref" element={<Product />} />
           <Route path="food/:ref/edit" element={<EditFood />} />

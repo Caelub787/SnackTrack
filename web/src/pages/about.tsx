@@ -41,6 +41,7 @@ export function About() {
             , which is in the public domain. Other products were added by people who use this app.
           </p>
           <p>Many product photos come from Open Food Facts too, where people share them under a Creative Commons license. Other photos were taken by people who use this app.</p>
+          <p>Meal photos are read by an AI at Cloudflare that names the food and guesses how much there is. The nutrition still comes from the USDA. The app does not save those photos.</p>
           <p>Data can be old or wrong, so the package always comes first. When a value is missing, the app says "not listed".</p>
         </Card>
         <Card className="grid gap-2">

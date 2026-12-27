@@ -19,9 +19,13 @@ export const env = {
   usdaKey: opt('USDA_API_KEY'),
   brevoKey: opt('BREVO_API_KEY'),
   emailFrom: opt('EMAIL_FROM'),
+  aiAccount: opt('CLOUDFLARE_ACCOUNT_ID'),
+  aiToken: opt('CLOUDFLARE_API_TOKEN'),
   /** Only tests change these. */
   offUrl: opt('OFF_BASE_URL') ?? 'https://world.openfoodfacts.org',
   usdaUrl: opt('USDA_BASE_URL') ?? 'https://api.nal.usda.gov/fdc/v1',
   brevoUrl: opt('BREVO_BASE_URL') ?? 'https://api.brevo.com/v3',
+  aiUrl: opt('AI_BASE_URL') ?? 'https://api.cloudflare.com/client/v4',
 }
 export const emailReady = () => !!(env.brevoKey && env.emailFrom)
+export const aiReady = () => !!(env.aiAccount && env.aiToken)

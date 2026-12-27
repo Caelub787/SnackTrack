@@ -88,6 +88,9 @@ export const entry = (over: Record<string, unknown> = {}) => {
   return { id: uid(), date: '2026-12-20', meal: 'lunch', name: f.name, brand: f.brand, ref: null, amount: { qty: 1, unit: 'serving' }, food: f, pointsMode: 'auto', ...over }
 }
 
+/** An answer in the shape Cloudflare Workers AI uses. */
+export const aiSays = (foods: unknown) => ({ success: true, errors: [], result: { choices: [{ message: { role: 'assistant', content: JSON.stringify({ foods }) } }] } })
+
 type Reply = { status?: number; json?: unknown; hang?: boolean }
 /** A small stand in for Open Food Facts, USDA and Brevo. */
 export async function fakeServices() {
@@ -95,6 +98,8 @@ export async function fakeServices() {
     off: (_: IncomingMessage): Reply => ({ status: 404, json: { status: 'failure', result: { id: 'product_not_found' } } }),
     usda: (_: IncomingMessage): Reply => ({ json: { foods: [] } }),
     mail: [] as any[],
+    ai: (_: any): Reply => ({ json: aiSays([]) }),
+    aiCalls: [] as any[],
     offCalls: [] as IncomingMessage[],
     usdaCalls: 0,
   }
@@ -103,6 +108,12 @@ export async function fakeServices() {
     if (req.url!.startsWith('/usda')) {
       state.usdaCalls++
       r = state.usda(req)
+    } else if (req.url!.startsWith('/ai')) {
+      let body = ''
+      for await (const c of req) body += c
+      const call = { url: req.url, key: req.headers.authorization, body: JSON.parse(body) }
+      state.aiCalls.push(call)
+      r = state.ai(call)
     } else if (req.url!.startsWith('/brevo')) {
       let body = ''
       for await (const c of req) body += c
@@ -120,6 +131,7 @@ export async function fakeServices() {
   env.offUrl = base
   env.usdaUrl = `${base}/usda`
   env.brevoUrl = `${base}/brevo`
+  env.aiUrl = `${base}/ai`
   return {
     state,
     reset() {
@@ -128,6 +140,8 @@ export async function fakeServices() {
       offPhotos.reset()
       state.offCalls = []
       state.usdaCalls = 0
+      state.aiCalls = []
+      state.ai = () => ({ json: aiSays([]) })
       state.off = () => ({ status: 404, json: { status: 'failure', result: { id: 'product_not_found' } } })
       state.usda = () => ({ json: { foods: [] } })
     },

@@ -278,7 +278,7 @@ test('signed out people are sent to sign in, then back', async ({ page }) => {
 
 test('every page opens without going wider than the screen', async ({ page }) => {
   await signUp(page)
-  for (const path of ['/', '/search', '/scan', '/quick', '/add', `/food/usda:00${CRACKERS}`, '/recipes', '/recipes/new', '/plan', '/groceries', '/family', '/progress', '/goals', '/settings', '/about', '/chip', '/nope']) {
+  for (const path of ['/', '/search', '/scan', '/quick', '/add', `/food/usda:00${CRACKERS}`, '/recipes', '/recipes/new', '/plan', '/groceries', '/plate', '/family', '/progress', '/goals', '/settings', '/about', '/chip', '/nope']) {
     await page.goto(path)
     await expect(page.locator('h1, h2').first()).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0)
@@ -478,4 +478,49 @@ test('the highlight sits in the middle of the tab that is open', async ({ page, 
       expect(m.height).toBeLessThan(t.height - 6)
     }).toPass({ timeout: 5000 })
   }
+})
+
+test('a meal photo is read, fixed, and added to the day', async ({ page }) => {
+  await signUp(page)
+  await page.getByRole('link', { name: /^(Meal photo|Photo)$/ }).filter({ visible: true }).click()
+  const png = await page.evaluate(() => {
+    const c = document.createElement('canvas')
+    c.width = 2000
+    c.height = 1500
+    c.getContext('2d')!.fillRect(0, 0, 900, 900)
+    return c.toDataURL('image/png').split(',')[1]!
+  })
+  await page.locator('[data-plate-input]').setInputFiles({ name: 'meal.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
+  const lines = page.locator('[data-plate-line]')
+  await expect(lines).toHaveCount(2)
+  await expect(lines.nth(0)).toContainText('6 oz')
+  await expect(lines.nth(1)).toContainText('No match found')
+  // Pick a food for the one with no match, then take it off.
+  await lines.nth(1).getByRole('button').click()
+  const box = page.getByRole('dialog')
+  await box.getByRole('searchbox').fill('crackers')
+  await box.locator('[data-food] button').first().click()
+  await box.getByRole('button', { name: 'Take off' }).click()
+  await expect(lines).toHaveCount(1)
+  // Change how much there is.
+  await lines.first().getByRole('button').click()
+  await box.getByRole('textbox', { name: 'Amount' }).fill('4')
+  await box.getByRole('button', { name: 'Done' }).click()
+  await expect(lines.first()).toContainText('4 oz')
+  await page.getByRole('button', { name: /^Add 1 food to/ }).click()
+  await expect(entries(page)).toContainText('4 oz')
+})
+
+test('calories can be a daily nutrient goal', async ({ page }) => {
+  await signUp(page)
+  await page.goto('/goals')
+  await page.getByLabel('Nutrient', { exact: true }).selectOption('calories')
+  await page.getByLabel('Goal amount').fill('1900')
+  await page.getByRole('button', { name: 'Add', exact: true }).last().click()
+  await expect(page.getByLabel('Calories at most in kcal')).toHaveValue('1900')
+  await expect(page.getByLabel('Daily calories')).toHaveValue('1900')
+  await page.getByRole('button', { name: 'Save goals' }).last().click()
+  await expect(page.getByText('Goals saved.')).toBeVisible()
+  await page.goto('/')
+  await expect(page.getByText('of 1900 max')).toBeVisible()
 })

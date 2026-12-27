@@ -4,7 +4,7 @@ import pg from 'pg'
 const port = Number(process.env.E2E_PORT ?? 4173)
 const url = process.env.E2E_DATABASE_URL ?? 'postgres://postgres@localhost:5544/snacktrack_e2e'
 if (!/e2e/.test(new URL(url).pathname)) throw new Error('E2E_DATABASE_URL must have "e2e" in the database name, because it gets wiped.')
-Object.assign(process.env, { DATABASE_URL: url, SESSION_SECRET: 'e2e-secret-e2e-secret', APP_URL: `http://localhost:${port}`, ADMIN_EMAIL: 'admin@example.com', USDA_API_KEY: 'test', BREVO_API_KEY: '', EMAIL_FROM: '' })
+Object.assign(process.env, { DATABASE_URL: url, SESSION_SECRET: 'e2e-secret-e2e-secret', APP_URL: `http://localhost:${port}`, ADMIN_EMAIL: 'admin@example.com', USDA_API_KEY: 'test', BREVO_API_KEY: '', EMAIL_FROM: '', CLOUDFLARE_ACCOUNT_ID: 'test', CLOUDFLARE_API_TOKEN: 'test' })
 
 const c = new pg.Client(url)
 await c.connect()
@@ -13,7 +13,7 @@ await c.end()
 const { runMigrations } = await import('../../server/db/migrate.ts')
 await runMigrations(url)
 
-const { fakeServices } = await import('../helpers.ts')
+const { aiSays, fakeServices } = await import('../helpers.ts')
 const { db, schema: s } = await import('../../server/db/index.ts')
 const { packNutrients } = await import('../../server/food/usda.ts')
 const { emptyNutrients } = await import('../../shared/nutrition.ts')
@@ -34,6 +34,12 @@ fake.state.off = (req) => {
     return { json: { status: 'success', product: { code: '4006381333931', product_name: 'Test Cocoa Spread', brands: 'Hazel', serving_size: '15 g', serving_quantity: 15, serving_quantity_unit: 'g', ingredients_text: 'Sugar, hazelnuts, cocoa, milk powder', allergens_tags: ['en:milk', 'en:nuts'], nutriments: { 'energy-kcal_100g': 540, fat_100g: 31, 'saturated-fat_100g': 10.6, carbohydrates_100g: 57, sugars_100g: 56, proteins_100g: 6.3, salt_100g: 0.11 }, nutrition_data_per: '100g' } } }
   return { status: 404, json: { status: 'failure', result: { id: 'product_not_found' } } }
 }
+fake.state.ai = () => ({
+  json: aiSays([
+    { name: 'Apple slices', search: 'apples raw', simple: 'apple', cooked: false, grams: 170 },
+    { name: 'Mystery stew', search: 'mystery stew', simple: 'stew', cooked: true, grams: 200 },
+  ]),
+})
 const app = await buildApp({ quiet: true })
 // Tests sign up a lot of people from one address.
 setInterval(clearAllLimits, 200).unref()

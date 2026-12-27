@@ -241,10 +241,16 @@ function Form({ d }: { d: Data }) {
           <Field label={us ? 'Water in fluid ounces' : 'Water in ml'}>
             <NumberInput inputMode="numeric" value={us ? Math.round(g.waterMl / 29.5735) : g.waterMl} onChange={(v) => set({ waterMl: Math.round((v ?? 0) * (us ? 29.5735 : 1)) })} />
           </Field>
+          {!safe && g.dailyCalories !== null && <GoalRow goal={{ key: 'calories', kind: 'max', amount: g.dailyCalories }} onChange={(x) => set({ dailyCalories: Math.round(x.amount) })} onRemove={() => set({ dailyCalories: null })} />}
           {g.nutrientGoals.map((n, i) => (
             <GoalRow key={`${n.key}${n.kind}`} goal={n} onChange={(x) => set({ nutrientGoals: g.nutrientGoals.map((o, k) => (k === i ? x : o)) })} onRemove={() => set({ nutrientGoals: g.nutrientGoals.filter((_, k) => k !== i) })} />
           ))}
-          <AddGoal used={g.nutrientGoals} onAdd={(n) => set({ nutrientGoals: [...g.nutrientGoals, n] })} />
+          <AddGoal
+            calories={!safe}
+            used={g.dailyCalories === null ? g.nutrientGoals : [...g.nutrientGoals, { key: 'calories', kind: 'max', amount: g.dailyCalories }]}
+            // At most this many calories is the same number as "Daily calories", so it lives there.
+            onAdd={(n) => set(n.key === 'calories' && n.kind === 'max' ? { dailyCalories: Math.round(n.amount) } : { nutrientGoals: [...g.nutrientGoals, n] })}
+          />
         </Card>
         {error && <Alert>{error}</Alert>}
         <Button type="submit" wide busy={busy} className="min-h-13 text-[18px]">
@@ -280,7 +286,7 @@ function GoalRow({ goal, onChange, onRemove }: { goal: NutrientGoal; onChange: (
     </div>
   )
 }
-function AddGoal({ used, onAdd }: { used: NutrientGoal[]; onAdd: (g: NutrientGoal) => void }) {
+function AddGoal({ used, calories, onAdd }: { used: NutrientGoal[]; calories: boolean; onAdd: (g: NutrientGoal) => void }) {
   const [key, setKey] = useState<NutrientKey>('protein')
   const [kind, setKind] = useState<'min' | 'max'>('min')
   const [amount, setAmount] = useState<number | null>(null)
@@ -289,8 +295,8 @@ function AddGoal({ used, onAdd }: { used: NutrientGoal[]; onAdd: (g: NutrientGoa
     <fieldset className="border-line rounded-2xl border-[1.5px] border-dashed p-3">
       <legend className="px-1 font-bold">Add a goal</legend>
       <div className="grid grid-cols-2 gap-2">
-        <Select aria-label="Nutrient" value={key} onChange={(e) => setKey(e.target.value as NutrientKey)}>
-          {NUTRIENTS.filter((n) => n.key !== 'calories').map((n) => (
+        <Select aria-label="Nutrient" value={key} onChange={(e) => (setKey(e.target.value as NutrientKey), e.target.value === 'calories' && setKind('max'))}>
+          {NUTRIENTS.filter((n) => calories || n.key !== 'calories').map((n) => (
             <option key={n.key} value={n.key}>
               {n.label}
             </option>

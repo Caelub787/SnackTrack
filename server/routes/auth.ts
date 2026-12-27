@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { APP_NAME } from '../../shared/config.ts'
 import type { Me } from '../../shared/types.ts'
 import { db, schema as s } from '../db/index.ts'
-import { emailReady, env } from '../env.ts'
+import { aiReady, emailReady, env } from '../env.ts'
 import { toPerson } from '../lib/access.ts'
 import * as A from '../lib/auth.ts'
 import { csrfFor } from '../lib/crypto.ts'
@@ -136,6 +136,7 @@ export async function authRoutes(app: FastifyInstance) {
     ])
     const managed = await db.select().from(s.people).where(eq(s.people.managedBy, u.id)).orderBy(s.people.createdAt)
     return {
+      aiReady: aiReady(),
       user: { id: u.id, email: u.email, verified: u.verified, isAdmin: u.isAdmin },
       csrf: csrfFor(u.sessionId),
       person: toPerson(rows[0]!, u),

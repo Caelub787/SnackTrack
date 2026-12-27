@@ -7,7 +7,7 @@ export const clientIp = (req: FastifyRequest) => String(req.headers['cf-connecti
 /** Small in memory counters. There is only one server, so this is enough. */
 const hits = new Map<string, { n: number; reset: number }>()
 
-export function limit(key: string, max: number, windowMs: number) {
+export function limit(key: string, max: number, windowMs: number, text = 'Too many tries. Please wait a few minutes and try again.') {
   const now = Date.now()
   if (hits.size > 5000) for (const [k, v] of hits) if (v.reset < now) hits.delete(k)
   const h = hits.get(key)
@@ -15,7 +15,7 @@ export function limit(key: string, max: number, windowMs: number) {
     hits.set(key, { n: 1, reset: now + windowMs })
     return
   }
-  if (++h.n > max) throw new HttpError(429, 'slow_down', 'Too many tries. Please wait a few minutes and try again.')
+  if (++h.n > max) throw new HttpError(429, 'slow_down', text)
 }
 export const clearLimit = (key: string) => hits.delete(key)
 export const clearAllLimits = () => hits.clear()

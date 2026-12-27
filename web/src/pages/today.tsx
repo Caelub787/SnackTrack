@@ -7,7 +7,7 @@ import { type Amount, describeAmount, type FoodData, formatNumber, formatNutrien
 import type { Day, Entry, PlanItem } from '@shared/types.ts'
 import { ApiError, del, errorText, patch, post, put } from '../api.ts'
 import { Chip } from '../chip/Chip.tsx'
-import { addDays, addWater, mealName, MEALS, pointsOf, qc, queueEntries, setWho, target, todayIn, useActive, useDay, usePeople, useRefresh, useSettings, waterText } from '../data.ts'
+import { useMe, addDays, addWater, mealName, MEALS, pointsOf, qc, queueEntries, setWho, target, todayIn, useActive, useDay, usePeople, useRefresh, useSettings, waterText } from '../data.ts'
 import { AmountPicker, MealPicker, MissingFields, NutritionLabel, PointsTag } from '../food.tsx'
 import { useFun } from '../fun.ts'
 import { EntryThumb } from '../photo.tsx'
@@ -97,6 +97,7 @@ export function DayScreen({ personId, name, startDate, mine }: { personId: strin
 
 function DayBody({ day, mine, stale }: { day: Day; mine?: boolean; stale: unknown }) {
   const s = useSettings()
+  const me = useMe()
   const [edit, setEdit] = useState<string | null>(null)
   const { total, missing } = sumNutrients(day.entries.map((e) => e.nutrients))
   const points = day.entries.reduce((t, e) => t + (e.points ?? 0), 0)
@@ -133,13 +134,18 @@ function DayBody({ day, mine, stale }: { day: Day; mine?: boolean; stale: unknow
             <Summary day={day} points={points} calories={total.calories ?? 0} unknown={unknown} missingCal={missing.calories} />
           </Item>
           {day.access.log && (
-            <Item className="grid grid-cols-3 gap-2 lg:hidden">
-              <LinkButton to="/scan" icon="scan" className="col-span-3 min-h-13 text-[18px]">
+            <Item className={cx('grid gap-2 lg:hidden', me.aiReady ? 'grid-cols-2' : 'grid-cols-3')}>
+              <LinkButton to="/scan" icon="scan" className="col-span-full min-h-13 text-[18px]">
                 Scan a barcode
               </LinkButton>
               <LinkButton to="/search" look="soft" icon="search" small className="min-h-13 px-2">
                 Search
               </LinkButton>
+              {me.aiReady && (
+                <LinkButton to="/plate" look="soft" icon="photo" small className="min-h-13 px-2 whitespace-nowrap">
+                  Meal photo
+                </LinkButton>
+              )}
               <LinkButton to="/quick" look="soft" icon="bolt" small className="min-h-13 px-2 whitespace-nowrap">
                 Quick add
               </LinkButton>
@@ -162,17 +168,22 @@ function DayBody({ day, mine, stale }: { day: Day; mine?: boolean; stale: unknow
         </Stagger>
         <Stagger className="order-1 grid gap-4 lg:order-none">
           {day.access.log && (
-            <Item className="hidden grid-cols-4 gap-3 lg:grid">
-              <LinkButton to="/search" icon="search">
-                Find food
+            <Item className={cx('hidden gap-2 lg:grid', me.aiReady ? 'grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,1.4fr)_minmax(0,1fr)]' : 'grid-cols-4')}>
+              <LinkButton to="/search" icon="search" small className="min-h-12 px-1 whitespace-nowrap">
+                {me.aiReady ? 'Find' : 'Find food'}
               </LinkButton>
-              <LinkButton to="/scan" look="soft" icon="scan">
+              <LinkButton to="/scan" look="soft" icon="scan" small className="min-h-12 px-1 whitespace-nowrap">
                 Scan
               </LinkButton>
-              <LinkButton to="/quick" look="soft" icon="bolt" className="px-2 whitespace-nowrap">
+              {me.aiReady && (
+                <LinkButton to="/plate" look="soft" icon="photo" small className="min-h-12 px-1 whitespace-nowrap">
+                  Photo
+                </LinkButton>
+              )}
+              <LinkButton to="/quick" look="soft" icon="bolt" small className="min-h-12 px-1 whitespace-nowrap">
                 Quick add
               </LinkButton>
-              <LinkButton to="/plan" look="soft" icon="plan">
+              <LinkButton to="/plan" look="soft" icon="plan" small className="min-h-12 px-1 whitespace-nowrap">
                 Plan
               </LinkButton>
             </Item>
@@ -259,8 +270,10 @@ function Summary({ day, points, calories, unknown, missingCal }: { day: Day; poi
 const MAIN: NutrientKey[] = ['carbs', 'fat', 'protein', 'fiber', 'sugar', 'sodium']
 function Nutrients({ day, total, missing }: { day: Day; total: ReturnType<typeof sumNutrients>['total']; missing: ReturnType<typeof sumNutrients>['missing'] }) {
   const [all, setAll] = useState(false)
-  const goals = day.goals.nutrientGoals
-  const keys = [...new Set([...goals.map((g) => g.key), ...MAIN])].filter((k) => k !== 'calories')
+  const s = useSettings()
+  const most = day.goals.dailyCalories
+  const goals = [...(most === null ? [] : [{ key: 'calories' as const, kind: 'max' as const, amount: most }]), ...day.goals.nutrientGoals]
+  const keys = [...new Set([...goals.map((g) => g.key), ...MAIN])].filter((k) => k !== 'calories' || s.calories)
   return (
     <Card>
       <div className="mb-2 flex items-center">
