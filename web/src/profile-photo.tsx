@@ -3,7 +3,7 @@ import type { Person } from '@shared/types.ts'
 import { del, errorText, put } from './api.ts'
 import { useRefresh } from './data.ts'
 import { Icon } from './icons.tsx'
-import { toBase64 } from './photo.tsx'
+import { PhotoButtons, toBase64 } from './photo.tsx'
 import { Alert, Avatar, Button, Sheet } from './ui.tsx'
 
 /** Saved pictures are this many pixels on each side. */
@@ -13,7 +13,6 @@ const MAX_BYTES = 60_000
 /** The picture in Settings. Tap it to add, change, or remove it. */
 export function ProfilePhoto({ p, name }: { p: Person; name: string }) {
   const refresh = useRefresh()
-  const input = useRef<HTMLInputElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const finger = useRef<{ id: number; x: number; y: number } | null>(null)
   const [open, setOpen] = useState(false)
@@ -93,7 +92,6 @@ export function ProfilePhoto({ p, name }: { p: Person; name: string }) {
           <Icon name="photo" size={16} />
         </span>
       </button>
-      <input ref={input} type="file" accept="image/*" hidden data-profile-input onChange={(e) => (void pick(e.target.files?.[0]), (e.target.value = ''))} />
       <Sheet open={open} onClose={close} title={picked ? 'Move it into place' : 'Profile picture'}>
         <div className="grid justify-items-center gap-4">
           {picked ? (
@@ -132,9 +130,7 @@ export function ProfilePhoto({ p, name }: { p: Person; name: string }) {
                 Save picture
               </Button>
             )}
-            <Button wide look={picked ? 'plain' : 'main'} icon="photo" disabled={busy} onClick={() => input.current?.click()}>
-              {picked ? 'Pick another one' : 'Take or pick a photo'}
-            </Button>
+            <PhotoButtons name="profile" facing="user" busy={busy} quiet={!!picked} onPick={(f) => void pick(f)} />
             {!picked && p.photo && (
               <Button wide look="danger" icon="trash" busy={busy} onClick={() => void run(() => del(`/api/people/${p.id}/photo`))}>
                 Remove the picture

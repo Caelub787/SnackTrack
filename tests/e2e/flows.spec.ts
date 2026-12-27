@@ -189,7 +189,8 @@ test('a photo can be added, is shown in search, and can be removed', async ({ pa
     }
     return c.toDataURL('image/png').split(',')[1]!
   })
-  await page.locator('[data-photo-input]').setInputFiles({ name: 'box.png', mimeType: 'image/png', buffer: Buffer.from(big, 'base64') })
+  await page.locator('[data-photo="none"]').click()
+  await page.locator('[data-pick-input="food"]').setInputFiles({ name: 'box.png', mimeType: 'image/png', buffer: Buffer.from(big, 'base64') })
   await expect(page.getByText('Photo added')).toBeVisible()
   const img = page.locator('[data-photo="user"] img')
   await expect(img).toBeVisible()
@@ -432,7 +433,7 @@ test('a profile picture can be added, moved into place, and removed', async ({ p
     g.fillRect(1200, 0, 1200, 1200)
     return c.toDataURL('image/png').split(',')[1]!
   })
-  await page.locator('[data-profile-input]').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: Buffer.from(big, 'base64') })
+  await page.locator('[data-pick-input="profile"]').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: Buffer.from(big, 'base64') })
   const box = (await page.getByRole('img', { name: 'How the picture will look' }).boundingBox())!
   await page.waitForTimeout(500)
   // Dragging right brings the left side in.
@@ -480,7 +481,7 @@ test('the highlight sits in the middle of the tab that is open', async ({ page, 
   }
 })
 
-test('a meal photo is read, fixed, and added to the day', async ({ page }) => {
+test('a meal photo is read, fixed, and added to the day', async ({ page, isMobile }) => {
   await signUp(page)
   await page.getByRole('link', { name: /^(Meal photo|Photo)$/ }).filter({ visible: true }).click()
   const png = await page.evaluate(() => {
@@ -490,7 +491,16 @@ test('a meal photo is read, fixed, and added to the day', async ({ page }) => {
     c.getContext('2d')!.fillRect(0, 0, 900, 900)
     return c.toDataURL('image/png').split(',')[1]!
   })
-  await page.locator('[data-plate-input]').setInputFiles({ name: 'meal.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
+  // On a phone the camera has its own button, because Android only offers saved photos otherwise.
+  const camera = page.locator('[data-camera-input="plate"]')
+  await expect(camera).toHaveCount(isMobile ? 1 : 0)
+  if (isMobile) {
+    await expect(camera).toHaveAttribute('capture', 'environment')
+    const opens = page.waitForEvent('filechooser')
+    await page.getByRole('button', { name: 'Take a photo' }).click()
+    await opens
+  }
+  await page.locator('[data-pick-input="plate"]').setInputFiles({ name: 'meal.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') })
   const lines = page.locator('[data-plate-line]')
   await expect(lines).toHaveCount(2)
   await expect(lines.nth(0)).toContainText('6 oz')

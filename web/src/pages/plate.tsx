@@ -8,7 +8,7 @@ import { Chip } from '../chip/Chip.tsx'
 import { logEntries, mealName, pointsOf, target, useMe, useSettings, useTarget, useZeroMap } from '../data.ts'
 import { AmountPicker, DatePicker, MealPicker, PointsTag, TargetNote } from '../food.tsx'
 import { Icon } from '../icons.tsx'
-import { shrinkPhoto } from '../photo.tsx'
+import { PhotoButtons, shrinkPhoto } from '../photo.tsx'
 import { Alert, Button, Card, caught, cx, Empty, H2, Page, Sheet, toast } from '../ui.tsx'
 import { FoodSearch } from './search.tsx'
 
@@ -40,7 +40,6 @@ export function PlatePage() {
   const t = useTarget()
   const zero = useZeroMap()
   const nav = useNavigate()
-  const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const [photo, setPhoto] = useState('')
   const [busy, setBusy] = useState(false)
@@ -92,11 +91,9 @@ export function PlatePage() {
     }
   }
   const line = lines?.find((l) => l.id === open)
-  const choose = () => input.current?.click()
   return (
     <Page title="Meal photo" sub="Take a picture of your food and check the guess." back={() => nav(-1)}>
       <TargetNote />
-      <input ref={input} type="file" accept="image/*" hidden data-plate-input onChange={(e) => (void pick(e.target.files?.[0]), (e.target.value = ''))} />
       {!me.aiReady ? (
         <Empty scene="tangled" title="Not set up yet">
           Whoever runs this app needs to add a free key first. The steps are in the README.
@@ -110,9 +107,7 @@ export function PlatePage() {
                 <Chip scene="thinking" size={56} /> Looking at your food...
               </p>
             ) : (
-              <Button wide look={lines ? 'plain' : 'main'} icon="photo" onClick={choose}>
-                {photo ? 'Use another photo' : 'Take or pick a photo'}
-              </Button>
+              <PhotoButtons name="plate" quiet={!!lines} onPick={(f) => void pick(f)} />
             )}
             {error && <Alert>{error}</Alert>}
             <p className="text-dim text-[14px] font-semibold">The photo is sent to an AI at Cloudflare to name the food. This app does not save it. The nutrition comes from the USDA, not the AI.</p>

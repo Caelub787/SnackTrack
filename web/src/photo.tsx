@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { type ChangeEvent, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Food, FoodPhoto } from '@shared/nutrition.ts'
 import { del, errorText, post, put } from './api.ts'
 import { qc } from './data.ts'
@@ -87,12 +87,38 @@ export async function shrinkPhoto(file: Blob, sizes: readonly (readonly [number,
   throw new Error('too big')
 }
 
+/**
+ * Take a new photo, or pick one. Android only shows saved photos unless the camera is asked for by
+ * itself, so phones get a button for each. A computer has one button.
+ */
+export function PhotoButtons({ onPick, name, facing = 'environment', busy, quiet }: { onPick: (f?: File) => void; name: string; facing?: 'environment' | 'user'; busy?: boolean; /** Another button is the main one. */ quiet?: boolean }) {
+  const camera = useRef<HTMLInputElement>(null)
+  const saved = useRef<HTMLInputElement>(null)
+  const phone = matchMedia('(pointer: coarse)').matches
+  const field = { type: 'file', accept: 'image/*', hidden: true, onChange: (e: ChangeEvent<HTMLInputElement>) => (onPick(e.target.files?.[0]), void (e.target.value = '')) }
+  return (
+    <div className={cx('grid w-full gap-2', phone && 'grid-cols-2')}>
+      {phone && (
+        <>
+          <input ref={camera} {...field} capture={facing} data-camera-input={name} />
+          <Button look={quiet ? 'soft' : 'main'} icon="photo" busy={busy} className="px-2" onClick={() => camera.current?.click()}>
+            Take a photo
+          </Button>
+        </>
+      )}
+      <input ref={saved} {...field} data-pick-input={name} />
+      <Button look={quiet ? 'plain' : phone ? 'soft' : 'main'} icon={phone ? undefined : 'photo'} busy={!phone && busy} disabled={busy} className="px-2" onClick={() => saved.current?.click()}>
+        Pick a photo
+      </Button>
+    </div>
+  )
+}
+
 /** The picture on a food's page. Tap it to see it big, or to add one when there is none. */
 export function PhotoBox({ food }: { food: Food }) {
   const photo = usePhoto(food)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
-  const input = useRef<HTMLInputElement>(null)
   useFindPhotos([food])
   if (food.source === 'recipe') return null
   const onlyMe = food.source === 'mine' && !food.gtin
@@ -131,7 +157,6 @@ export function PhotoBox({ food }: { food: Food }) {
       <button type="button" data-photo={photo?.from ?? 'none'} aria-label={photo ? 'See the photo' : 'Add a photo'} onClick={() => setOpen(true)} className={cx('grid size-[72px] shrink-0 place-items-center overflow-hidden rounded-2xl', photo ? 'bg-soft' : 'text-dim border-line border-2 border-dashed')}>
         {photo ? <img src={photo.url} alt="" referrerPolicy="no-referrer" className="size-full object-cover" /> : <Icon name="photo" size={26} />}
       </button>
-      <input ref={input} type="file" accept="image/*" hidden data-photo-input onChange={(e) => (void pick(e.target.files?.[0]), (e.target.value = ''))} />
       <Sheet open={open} onClose={() => setOpen(false)} title={photo ? 'Photo' : 'Add a photo'}>
         {photo && <img src={photo.url} alt={food.name} referrerPolicy="no-referrer" className="bg-soft mx-auto max-h-[46dvh] w-full rounded-2xl object-contain" />}
         <p className="text-dim mt-3 font-semibold">
@@ -147,9 +172,7 @@ export function PhotoBox({ food }: { food: Food }) {
         </p>
         {photo?.from !== 'off' && (
           <div className="mt-4 grid gap-2">
-            <Button wide icon="photo" busy={busy} onClick={() => input.current?.click()}>
-              {photo ? 'Change the photo' : 'Take or pick a photo'}
-            </Button>
+            <PhotoButtons name="food" busy={busy} onPick={(f) => void pick(f)} />
             {photo && (
               <Button wide look="danger" icon="trash" disabled={busy} onClick={() => void remove()}>
                 Remove the photo
