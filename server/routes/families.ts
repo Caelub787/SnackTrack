@@ -3,9 +3,10 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { LIMITS } from '../../shared/config.ts'
 import { todayIn } from '../../shared/dates.ts'
+import { SHARE_ALL } from '../../shared/sharing.ts'
 import type { FamilyDetail, FamilyMemberCard } from '../../shared/types.ts'
 import { db, schema as s, type Db } from '../db/index.ts'
-import { getAccess, personPhotoUrl, requireFamily, viewGoals } from '../lib/access.ts'
+import { familyAccess, getAccess, isMine, photoFor, requireFamily, viewGoals } from '../lib/access.ts'
 import { requireUser } from '../lib/auth.ts'
 import { newCode } from '../lib/crypto.ts'
 import { badRequest, forbidden, HttpError, notFound } from '../lib/errors.ts'
@@ -90,32 +91,31 @@ export async function familyRoutes(app: FastifyInstance) {
         .groupBy(s.waterLogs.personId, s.waterLogs.date),
     ])
     const members = rows.map(({ p, g }): FamilyMemberCard => {
-      const mine = p.userId === u.id || p.managedBy === u.id
-      const see = mine || p.shareDiary
+      const mine = isMine(u, p)
+      const see = mine ? { manage: true, log: true, ...SHARE_ALL } : familyAccess(p)
       const t = today.get(p.id)!
       const e = eaten.find((x) => x.personId === p.id && x.date === t)
-      const view = viewGoals(g, p, { manage: mine, log: false, diary: see, weight: mine || p.shareWeight, notes: false })
+      const view = viewGoals(g, p, see)
       return {
         personId: p.id,
         name: p.name,
         color: p.color,
-        photo: personPhotoUrl(p),
+        photo: photoFor(see, p),
         managed: p.managedBy !== null,
         isOwner: p.userId === f.ownerId,
         isMe: p.userId === u.id,
         mine,
-        shareDiary: see,
         today: t,
-        calories: see ? (e?.calories ?? 0) : null,
-        points: see ? (e?.points ?? 0) : null,
+        calories: see.calories ? (e?.calories ?? 0) : null,
+        points: see.points ? (e?.points ?? 0) : null,
         dailyCalories: view.goals.dailyCalories,
         dailyPoints: view.goals.dailyPoints,
-        waterMl: see ? Math.max(0, water.find((x) => x.personId === p.id && x.date === t)?.ml ?? 0) : null,
-        waterGoalMl: g.waterMl,
+        waterMl: see.water ? Math.max(0, water.find((x) => x.personId === p.id && x.date === t)?.ml ?? 0) : null,
+        waterGoalMl: view.goals.waterMl || null,
         protected: view.protected,
-        diet: g.diet,
-        allergens: g.allergens,
-        customIngredients: g.customIngredients,
+        diet: view.goals.diet,
+        allergens: view.goals.allergens,
+        customIngredients: view.goals.customIngredients,
       }
     })
     const invites = await db

@@ -157,7 +157,7 @@ export function DatePicker({ value, today, onChange }: { value: string; today: s
 }
 
 /** The label people know from the package. */
-export function NutritionLabel({ food, amount, nutrients, caption }: { food?: FoodData; amount?: Amount; nutrients: Nutrients; caption?: ReactNode }) {
+export function NutritionLabel({ food, amount, nutrients, caption, noCalories }: { /** For when calories are not shared. */ noCalories?: boolean; food?: FoodData; amount?: Amount; nutrients: Nutrients; caption?: ReactNode }) {
   return (
     <div className="rounded-2xl border-2 border-ink bg-card p-3" data-label>
       <h2 className="text-[30px]">Nutrition</h2>
@@ -184,7 +184,7 @@ export function NutritionLabel({ food, amount, nutrients, caption }: { food?: Fo
           </tr>
         </thead>
         <tbody>
-          {NUTRIENTS.map((n) => {
+          {NUTRIENTS.filter((n) => !noCalories || n.key !== 'calories').map((n) => {
             const v = nutrients[n.key]
             const cal = n.key === 'calories'
             const bold = n.indent === 0 && !['vitaminD', 'calcium', 'iron', 'potassium'].includes(n.key)

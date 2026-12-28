@@ -373,7 +373,7 @@ function MoveForm({ g = {}, safe, days, onChange }: { g?: MoveGoals; safe: boole
   const on = !!g.extra && g.extra !== 'off'
   return (
     <>
-      <p className="text-dim -mt-3 text-[15px] font-semibold">Leave a box empty to skip it. These show on the home page, and only you can see them.</p>
+      <p className="text-dim -mt-3 text-[15px] font-semibold">Leave a box empty to skip it. These show on the home page. Your family only sees them if you share your health numbers.</p>
       <div className="grid grid-cols-2 items-start gap-3">
         <Field label="Steps a day" hint={often('steps', whole)}>
           <NumberInput inputMode="numeric" value={g.steps ?? null} onChange={(v) => set({ steps: round(v) })} />

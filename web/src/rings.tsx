@@ -1,7 +1,7 @@
 import { dayGoals, goalStatus, type NutrientGoal, RING_COLORS, type RingColor, ringColors, type RingKey } from '@shared/goals.ts'
 import type { HealthDay, MoveKey } from '@shared/health.ts'
 import { formatNumber, nutrientInfo, sumNutrients } from '@shared/nutrition.ts'
-import type { Day } from '@shared/types.ts'
+import type { Day, DayTotals } from '@shared/types.ts'
 import { AnimatePresence, motion } from 'motion/react'
 import type { ReactNode } from 'react'
 import { useFun } from './fun.ts'
@@ -33,19 +33,29 @@ export const isMove = (k: RingKey) => MOVES.some((m) => m.key === k)
 export const top = (g: NutrientGoal) => (g.kind === 'range' ? (g.to ?? g.amount) : g.amount)
 
 /** Every goal of a day, in ring order from the outside in. */
-export function ringItems(day: Pick<DayWithHealth, 'entries' | 'waterMl' | 'goals' | 'health'>, show: { points: boolean; calories: boolean; units: 'us' | 'metric' }): RingItem[] {
+/** Adds the day up, or uses the totals from the server when the foods are not shared. */
+export function dayTotals(day: Pick<Day, 'entries' | 'totals'>): DayTotals {
+  if (day.totals) return day.totals
+  return {
+    foods: day.entries.length,
+    points: day.entries.reduce((t, e) => t + (e.points ?? 0), 0),
+    unknown: day.entries.filter((e) => e.points === null).length,
+    ...sumNutrients(day.entries.map((e) => e.nutrients)),
+  }
+}
+export function ringItems(day: Pick<DayWithHealth, 'entries' | 'totals' | 'waterMl' | 'goals' | 'health'>, show: { points: boolean; calories: boolean; units: 'us' | 'metric' }): RingItem[] {
   const g = day.goals
-  const { total } = sumNutrients(day.entries.map((e) => e.nutrients))
+  const { total, points, foods } = dayTotals(day)
   const list: Omit<RingItem, 'color' | 'picked'>[] = []
   // Points and water are whole numbers like calories, so they are rounded the same way.
   const whole = (kind: NutrientGoal['kind'], amount: number): NutrientGoal => ({ key: 'calories', kind, amount })
-  if (show.points && g.dailyPoints) list.push({ key: 'points', label: 'Points', value: day.entries.reduce((t, e) => t + (e.points ?? 0), 0), goal: whole('target', g.dailyPoints), unit: 'points', digits: 0 })
+  if (show.points && g.dailyPoints) list.push({ key: 'points', label: 'Points', value: points, goal: whole('target', g.dailyPoints), unit: 'points', digits: 0 })
   const goals = dayGoals(g).filter((x) => top(x) > 0)
   const cal = goals.find((x) => x.key === 'calories')
   const add = (x: NutrientGoal) => {
     const n = nutrientInfo(x.key)
     const kcal = x.key === 'calories'
-    list.push({ key: x.key, label: n.label.replace('Total ', '').replace('Dietary ', '').replace('Carbohydrate', 'Carbs'), value: day.entries.length ? total[x.key] : 0, goal: x, unit: kcal ? 'cal' : n.unit, digits: kcal || n.unit === 'mg' ? 0 : 1 })
+    list.push({ key: x.key, label: n.label.replace('Total ', '').replace('Dietary ', '').replace('Carbohydrate', 'Carbs'), value: foods ? total[x.key] : 0, goal: x, unit: kcal ? 'cal' : n.unit, digits: kcal || n.unit === 'mg' ? 0 : 1 })
   }
   if (cal && show.calories) add(cal)
   if (g.waterMl > 0) {

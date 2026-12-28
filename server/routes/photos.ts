@@ -63,7 +63,8 @@ export async function photoRoutes(app: FastifyInstance) {
   /** Only for the person and their family. */
   app.get('/api/people/:id/photo', async (req, reply) => {
     const u = requireUser(req)
-    const { person } = await getAccess(u, parse(idParam, req.params).id)
+    const { person, access } = await getAccess(u, parse(idParam, req.params).id)
+    if (!access.photo) throw notFound('That photo')
     const [row] = await db.select({ image: s.personPhotos.image }).from(s.personPhotos).where(eq(s.personPhotos.personId, person.id))
     if (!row) throw notFound('That photo')
     return sendImage(reply, row.image)

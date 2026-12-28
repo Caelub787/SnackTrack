@@ -17,7 +17,7 @@ import { patch } from './api.ts'
 import { About, NotFound } from './pages/about.tsx'
 import { Forgot, Login, Reset, Signup, VerifyEmail } from './pages/account.tsx'
 import { AddFood, EditFood } from './pages/edit.tsx'
-import { Family, Join, PersonPage } from './pages/family.tsx'
+import { Family, Join, PersonPage, PreviewPage } from './pages/family.tsx'
 import { GoalsPage } from './pages/goals.tsx'
 import { Groceries, PlanPage } from './pages/plan.tsx'
 import { Product } from './pages/product.tsx'
@@ -29,6 +29,7 @@ import { QuickAdd } from './pages/quick.tsx'
 import { EditRecipe, NewRecipe, RecipePage, Recipes } from './pages/recipes.tsx'
 import { Search } from './pages/search.tsx'
 import { Settings } from './pages/settings.tsx'
+import { SharingPage } from './pages/sharing.tsx'
 import { Today } from './pages/today.tsx'
 import type { Me } from '@shared/types.ts'
 import { Avatar, Button, cx, ErrorState, Loading, Moments, Sheet, toast, Toasts } from './ui.tsx'
@@ -100,6 +101,8 @@ export function App() {
           <Route path="family" element={<Family />} />
           <Route path="join/:code" element={<Join />} />
           <Route path="person/:id" element={<PersonPage />} />
+          <Route path="person/:id/preview" element={<PreviewPage />} />
+          <Route path="sharing" element={<SharingPage />} />
           <Route path="person/:id/progress" element={<Progress />} />
           <Route path="progress" element={<Progress />} />
           <Route path="goals" element={<GoalsPage />} />

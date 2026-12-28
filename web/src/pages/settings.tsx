@@ -3,9 +3,9 @@ import { useNavigate } from 'react-router'
 import { MEDICAL_TEXT } from '@shared/goals.ts'
 import type { Food } from '@shared/nutrition.ts'
 import type { Person, PersonSettings } from '@shared/types.ts'
-import { del, errorText, patch, post, put } from '../api.ts'
+import { del, errorText, post, put } from '../api.ts'
 import { Chip } from '../chip/Chip.tsx'
-import { applyLook, deviceZone, forget, qc, useActive, useMe, useRefresh, useSettings, useZero } from '../data.ts'
+import { applyLook, deviceZone, forget, savePerson, useActive, useMe, useRefresh, useSettings, useZero } from '../data.ts'
 import { Icon, type IconName } from '../icons.tsx'
 import { stopQueue, usePending } from '../offline.ts'
 import { crunch, setSound } from '../sound.ts'
@@ -13,21 +13,6 @@ import { Alert, Button, Card, Choice, Confirm, cx, Field, H2, IconButton, Input,
 import { ProfilePhoto } from '../profile-photo.tsx'
 import { ProfileForm } from './family.tsx'
 import { FoodSearch } from './search.tsx'
-import type { Me } from '@shared/types.ts'
-
-/** Changes show right away and go back if the server says no. */
-async function savePerson(p: Person, change: Partial<Omit<Person, 'settings'>> & { settings?: Partial<PersonSettings> }) {
-  const old = qc.getQueryData<Me>(['me'])!
-  const edit = (x: Person): Person => (x.id === p.id ? { ...x, ...change, settings: { ...x.settings, ...change.settings } } : x)
-  qc.setQueryData<Me>(['me'], { ...old, person: edit(old.person), managed: old.managed.map(edit) })
-  try {
-    await patch(`/api/people/${p.id}`, change)
-    void qc.invalidateQueries({ queryKey: ['family'] })
-  } catch (e) {
-    qc.setQueryData(['me'], old)
-    toast(errorText(e))
-  }
-}
 
 export function Settings() {
   const me = useMe()
@@ -80,6 +65,7 @@ export function Settings() {
 
         <Card>
           <Row to="/goals" icon="goal" title="Goals, diet, and allergies" sub="Points, calories, water, and things to avoid" />
+          <Row to="/sharing" icon="lock" title="What family can see" sub="Pick each thing you show or hide" />
           <Row onClick={() => setSheet('zero')} icon="star" title="Zero point list" sub="Foods that count as 0 for you" />
           {me.googleReady && <Row to="/health" icon="heart" title="Google Health and Fitbit" sub="Steps, sleep, and calories burned" />}
           <Row to="/plan" icon="plan" title="Meal plan and groceries" sub="Plan ahead and make a shopping list" />
@@ -87,15 +73,6 @@ export function Settings() {
           <Row onClick={() => setSheet('profile')} icon="user" title="Add a profile without a login" sub="For kids or grandparents" />
           <Row to="/about" icon="info" title="About and credits" sub="Where the food data comes from" />
           {me.user.isAdmin && <Row to="/admin" icon="admin" title="Admin" sub="Products, storage, and errors" />}
-        </Card>
-
-        <Card>
-          <H2>Sharing with family</H2>
-          <p className="text-dim mb-1 text-[14px] font-semibold">For {p.managed ? p.name : 'you'}. Changes work right away.</p>
-          <Toggle on={p.shareDiary} onChange={(v) => void savePerson(p, { shareDiary: v })} label="Food diary" hint="What was eaten, points, and totals" />
-          <Toggle on={p.shareWeight} onChange={(v) => void savePerson(p, { shareWeight: v })} label="Weight" />
-          <Toggle on={p.shareNotes} onChange={(v) => void savePerson(p, { shareNotes: v })} label="Notes" />
-          <Toggle on={p.familyCanLog} onChange={(v) => void savePerson(p, { familyCanLog: v })} label="Let my family log for me" hint="They can add, change, and remove food in this diary" />
         </Card>
 
         <Card className="grid gap-4">

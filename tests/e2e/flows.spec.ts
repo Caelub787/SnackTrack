@@ -121,10 +121,29 @@ for (const fun of ['Full', 'Calm', 'Off'] as const)
       await expect(two.getByText('Robin', { exact: true }).first()).toBeVisible()
       await two.getByText('Robin', { exact: true }).first().click()
       await expect(two.getByRole('heading', { name: /Robin/ })).toBeVisible()
-      await two.context().close()
 
       await page.reload()
       await expect(page.getByText('Alex', { exact: true }).first()).toBeVisible()
+
+      // Robin picks what the family sees, and it changes for Alex right away.
+      const card = two.getByRole('button', { name: /^R? ?Robin/ })
+      await page.getByRole('button', { name: 'Pick what family can see' }).or(page.getByRole('link', { name: 'Pick what family can see' })).click()
+      await page.getByRole('switch', { name: 'Water', exact: true }).click()
+      await expect(page.getByRole('switch', { name: 'Water', exact: true })).toHaveAttribute('aria-checked', 'false')
+      await two.reload()
+      await expect(two.getByText('Robin keeps some things private.')).toBeVisible()
+      await expect(two.locator('[data-water]')).toHaveCount(0)
+      await page.getByRole('button', { name: 'Hide everything' }).click()
+      await expect(page.getByText('Nothing is shared.')).toBeVisible()
+      await expect(page.getByRole('switch', { name: 'Let my family log for me' })).toBeDisabled()
+      await page.getByText('See what family sees').click()
+      await expect(page.getByText('This is what family sees for you.')).toBeVisible()
+      await expect(page.getByText('Robin keeps their day private.')).toBeVisible()
+      await two.reload()
+      await expect(two.getByText('Robin keeps their day private.')).toBeVisible()
+      await two.goto('/family')
+      await expect(card.getByText("Keeps today's numbers private")).toBeVisible()
+      await two.context().close()
     })
 
     test('goals and an allergy warning', async ({ page }) => {
@@ -279,7 +298,7 @@ test('signed out people are sent to sign in, then back', async ({ page }) => {
 
 test('every page opens without going wider than the screen', async ({ page }) => {
   await signUp(page)
-  for (const path of ['/', '/log', '/search', '/scan', '/quick', '/add', `/food/usda:00${CRACKERS}`, '/recipes', '/recipes/new', '/plan', '/groceries', '/plate', '/family', '/progress', '/goals', '/settings', '/about', '/chip', '/nope']) {
+  for (const path of ['/', '/log', '/search', '/scan', '/quick', '/add', `/food/usda:00${CRACKERS}`, '/recipes', '/recipes/new', '/plan', '/groceries', '/plate', '/family', '/progress', '/goals', '/settings', '/sharing', '/about', '/chip', '/nope']) {
     await page.goto(path)
     await expect(page.locator('h1, h2').first()).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0)

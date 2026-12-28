@@ -1,5 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm'
-import type { Access, Goals, Person } from '../../shared/types.ts'
+import { type Nutrients, sumNutrients } from '../../shared/nutrition.ts'
+import { readShare, SHARE_ALL, type ShareKey } from '../../shared/sharing.ts'
+import type { Access, DayTotals, Entry, Goals, Person, PlanItem } from '../../shared/types.ts'
 import { DEFAULT_SETTINGS } from '../../shared/types.ts'
 import { isProtected } from '../../shared/goals.ts'
 import { todayIn } from '../../shared/dates.ts'
@@ -13,24 +15,22 @@ export type GoalsRow = typeof s.goals.$inferSelect
 /**
  * The one place that decides who can see a person.
  * Strangers get "not found", so they cannot even learn that the person exists.
+ * With `asFamily`, whoever looks after a person sees exactly what the family gets.
  */
-export async function getAccess(auth: AuthUser, personId: string): Promise<{ person: PersonRow; access: Access }> {
+export async function getAccess(auth: AuthUser, personId: string, asFamily = false): Promise<{ person: PersonRow; access: Access }> {
   const [person] = await db.select().from(s.people).where(eq(s.people.id, personId))
   if (!person) throw notFound('That person')
-  if (person.userId === auth.id || person.managedBy === auth.id)
-    return { person, access: { manage: true, log: true, diary: true, weight: true, notes: true } }
+  if (isMine(auth, person)) return { person, access: asFamily ? { ...familyAccess(person), log: false } : { manage: true, log: true, ...SHARE_ALL } }
   if (!(await inSameFamily(auth.personId, personId))) throw notFound('That person')
-  return {
-    person,
-    access: {
-      manage: false,
-      log: person.familyCanLog && person.shareDiary,
-      diary: person.shareDiary,
-      weight: person.shareWeight,
-      notes: person.shareNotes && person.shareDiary,
-    },
-  }
+  return { person, access: familyAccess(person) }
 }
+export const isMine = (auth: AuthUser, p: PersonRow) => p.userId === auth.id || p.managedBy === auth.id
+export function familyAccess(p: PersonRow): Access {
+  const share = readShare(p.share)
+  return { manage: false, log: p.familyCanLog && share.foods, ...share }
+}
+/** For family. Hides the picture when the person does not share it. */
+export const photoFor = (access: Access, p: Pick<PersonRow, 'id' | 'photoAt'>) => (access.photo ? personPhotoUrl(p) : null)
 
 export async function inSameFamily(a: string, b: string): Promise<boolean> {
   const r = await db.execute(
@@ -70,9 +70,7 @@ export function toPerson(p: PersonRow, auth: AuthUser): Person {
     photo: personPhotoUrl(p),
     timeZone: p.timeZone,
     settings: { ...DEFAULT_SETTINGS, ...p.settings },
-    shareWeight: p.shareWeight,
-    shareNotes: p.shareNotes,
-    shareDiary: p.shareDiary,
+    share: readShare(p.share),
     familyCanLog: p.familyCanLog,
     managed: p.managedBy !== null,
     mine: p.userId === auth.id,
@@ -110,17 +108,66 @@ export function viewGoals(g: GoalsRow, person: PersonRow, access: Access): { goa
     }
   }
   if (!access.manage) {
-    goals.moveGoals = {}
     goals.birthDate = null
     goals.heightCm = null
     goals.sex = null
     goals.pregnant = false
     goals.stage = null
-    if (!access.weight) {
+    goals.activity = 'light'
+    goals.paceLb = 1
+    // A goal only shows when the number that it is for shows too.
+    const see = (k: ShareKey) => access.goals && access[k]
+    if (!see('weight')) {
       goals.targetWeightKg = null
       goals.targetDate = null
       goals.goal = 'maintain'
     }
+    if (!see('points')) {
+      goals.dailyPoints = null
+      goals.weeklyExtraPoints = 0
+    }
+    if (!see('calories')) goals.dailyCalories = null
+    goals.nutrientGoals = goals.nutrientGoals.filter((n) => see(n.key === 'calories' ? 'calories' : 'nutrients'))
+    if (!see('water')) goals.waterMl = 0
+    const { sleepMinutes, ...move } = goals.moveGoals
+    goals.moveGoals = { ...(see('move') && move), ...(see('sleep') && sleepMinutes !== undefined && { sleepMinutes }) }
+    if (!access.goals) goals.goalColors = {}
+    if (!access.diet) {
+      goals.diet = 'none'
+      goals.allergens = []
+      goals.customIngredients = []
+    }
   }
   return { goals, protected: access.manage && prot }
+}
+
+/* ---------- taking out what is not shared ---------- */
+function maskNutrients<T extends Partial<Nutrients>>(n: T, access: Access): T {
+  if (access.calories && access.nutrients) return n
+  return Object.fromEntries(Object.entries(n).map(([k, v]) => [k, access[k === 'calories' ? 'calories' : 'nutrients'] ? v : null])) as T
+}
+export function maskEntry(e: Entry, access: Access): Entry {
+  return {
+    ...e,
+    nutrients: maskNutrients(e.nutrients, access),
+    food: e.food && { ...e.food, nutrients: maskNutrients(e.food.nutrients, access) },
+    ...(!access.points && { points: null, pointsMode: 'auto' as const }),
+    planId: access.plan ? e.planId : null,
+  }
+}
+export function maskPlan(i: PlanItem, access: Access): PlanItem {
+  return {
+    ...i,
+    nutrients: maskNutrients(i.nutrients, access),
+    food: { ...i.food, nutrients: maskNutrients(i.food.nutrients, access) },
+    ...(!access.points && { points: null, zero: false }),
+    // Saying that it was eaten would give away the diary.
+    done: access.foods && i.done,
+  }
+}
+/** The day added up, for when the numbers are shared but the foods are not. */
+export function maskedTotals(list: Entry[], access: Access): DayTotals {
+  const seen = list.map((e) => maskEntry(e, access))
+  const { total, missing } = sumNutrients(seen.map((e) => e.nutrients))
+  return { foods: list.length, points: seen.reduce((t, e) => t + (e.points ?? 0), 0), unknown: access.points ? seen.filter((e) => e.points === null).length : 0, total, missing }
 }

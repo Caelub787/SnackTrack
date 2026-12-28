@@ -5,11 +5,13 @@ import { addDays, todayIn } from '@shared/dates.ts'
 import { type Amount, emptyNutrients, type Food, type FoodData, type Nutrients, nutrientsFor } from '@shared/nutrition.ts'
 import { calcPoints } from '@shared/points.ts'
 import { type Day, DEFAULT_SETTINGS, type Entry, type FamilyDetail, type FoodView, type Me, type Person, type PersonSettings, type Recipe } from '@shared/types.ts'
-import { ApiError, get, newId, setCsrf } from './api.ts'
+import type { Share } from '@shared/sharing.ts'
+import { ApiError, errorText, get, newId, patch, setCsrf } from './api.ts'
 import { setFun } from './fun.ts'
 import { kv } from './kv.ts'
 import { enqueue, usePending, withPending } from './offline.ts'
 import { setSound } from './sound.ts'
+import { toast } from './ui.tsx'
 
 export const qc = new QueryClient({
   defaultOptions: {
@@ -108,6 +110,27 @@ export function useActive(): Person {
   const id = who.use()
   return me.managed.find((p) => p.id === id) ?? me.person
 }
+type PersonChange = Partial<Omit<Person, 'settings' | 'share'>> & { settings?: Partial<PersonSettings>; share?: Partial<Share> }
+/** Changes show right away. If the server says no, only that change goes back. */
+export async function savePerson(p: Person, change: PersonChange) {
+  const now = [qc.getQueryData<Me>(['me'])!].flatMap((m) => [m.person, ...m.managed]).find((x) => x.id === p.id) ?? p
+  const pick = <T extends object>(from: T, keys: object | undefined) => Object.fromEntries(Object.keys(keys ?? {}).map((k) => [k, from[k as keyof T]]))
+  const before = { ...pick(now, change), settings: pick(now.settings, change.settings), share: pick(now.share, change.share) } as PersonChange
+  const show = (c: PersonChange) => {
+    const edit = (x: Person): Person => (x.id === p.id ? { ...x, ...c, settings: { ...x.settings, ...c.settings }, share: { ...x.share, ...c.share } } : x)
+    qc.setQueryData<Me>(['me'], (m) => m && { ...m, person: edit(m.person), managed: m.managed.map(edit) })
+  }
+  show(change)
+  try {
+    await patch(`/api/people/${p.id}`, change)
+    void qc.invalidateQueries({ queryKey: ['family'] })
+    void qc.invalidateQueries({ queryKey: ['preview'] })
+  } catch (e) {
+    show(before)
+    toast(errorText(e))
+  }
+}
+
 export const usePeople = (): Person[] => {
   const me = useMe()
   return [me.person, ...me.managed]
@@ -173,14 +196,15 @@ export function applyLook(s: PersonSettings = look) {
 dark.addEventListener('change', () => applyLook())
 
 /* ---------- questions the screens ask ---------- */
-export function useDay(personId: string, date: string) {
+export function useDay(personId: string, date: string, preview?: boolean) {
   const jobs = usePending()
-  const q = useQuery<Day>({ queryKey: ['day', personId, date], queryFn: () => get(`/api/people/${personId}/day/${date}`) })
+  const q = useQuery<Day>({ queryKey: [preview ? 'preview' : 'day', personId, date], queryFn: () => get(`/api/people/${personId}/day/${date}${preview ? '?as=family' : ''}`) })
   const unreachable = q.error instanceof ApiError && q.error.offline
   const data = useMemo(() => {
+    if (preview) return q.data
     const day = q.data ?? (unreachable ? blankDay(personId, date) : undefined)
     return day && withPending(day, jobs)
-  }, [q.data, jobs, unreachable, personId, date])
+  }, [q.data, jobs, unreachable, personId, date, preview])
   return { ...q, data }
 }
 /** With no connection, a day this phone never loaded opens empty, using the goals from the newest saved day. */

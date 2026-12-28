@@ -6,7 +6,8 @@ import { prettyDate } from '@shared/dates.ts'
 import { kgToLb } from '@shared/goals.ts'
 import { extraCalories, type HealthDay, type HealthKey, type HealthReport, type MoveKey, usual, weekOver } from '@shared/health.ts'
 import { suggestPointsBudget } from '@shared/points.ts'
-import type { Day, Goals } from '@shared/types.ts'
+import { HEALTH_SHARE } from '@shared/sharing.ts'
+import type { Access, Day, Goals } from '@shared/types.ts'
 import { del, errorText, get, post } from '../api.ts'
 import { TimeChart } from '../chart.tsx'
 import { qc, useActive, useMe, useSettings } from '../data.ts'
@@ -15,7 +16,7 @@ import { Icon, type IconName } from '../icons.tsx'
 import { squish } from '../motion.ts'
 import { Alert, Bar, Button, Card, Confirm, cx, Empty, H2, IconButton, Item, LinkButton, Load, Page, Stagger, toast } from '../ui.tsx'
 
-export const useHealth = (personId: string, on: boolean) => useQuery<HealthReport>({ queryKey: ['health', personId], queryFn: () => get(`/api/people/${personId}/health`), enabled: on, staleTime: 5 * 6e4, retry: false })
+export const useHealth = (personId: string, on: boolean, preview?: boolean) => useQuery<HealthReport>({ queryKey: ['health', personId, ...(preview ? ['family'] : [])], queryFn: () => get(`/api/people/${personId}/health${preview ? '?as=family' : ''}`), enabled: on, staleTime: 5 * 6e4, retry: false })
 
 /** Puts the health numbers with a day, and adds what was earned by moving to its food goals. */
 export function withHealth(day: Day, r: HealthReport | undefined): DayWithHealth {
@@ -146,7 +147,7 @@ function Start({ again, personId }: { again: boolean; personId: string }) {
       <ul className="grid list-disc gap-1 pl-5 font-semibold">
         <li>Works with Fitbit, Pixel Watch, and anything else in your Google Health app</li>
         <li>This app can only read. It can never change your health data</li>
-        <li>Only you can see it. Your family cannot</li>
+        <li>Only you can see it, unless you pick to show it to your family</li>
         <li>Set goals for steps, moving, and sleep, and get extra food calories for extra exercise</li>
         <li>Your health numbers are not saved, unless you save a weight yourself</li>
       </ul>
@@ -297,11 +298,12 @@ function Numbers({ r, personId }: { r: HealthReport; personId: string }) {
 }
 
 /** The short version for the home page. It only shows once connected, and only on your own day. */
-export function HealthCard({ personId, date }: { personId: string; date: string }): ReactNode {
+/** With `access`, it is someone else's card and only has what they share. */
+export function HealthCard({ personId, date, access, preview }: { personId: string; date: string; access?: Access; preview?: boolean }): ReactNode {
   const me = useMe()
   const nav = useNavigate()
   const s = useSettings()
-  const q = useHealth(personId, me.googleReady)
+  const q = useHealth(personId, me.googleReady, preview)
   const r = q.data
   if (r?.state === 'again')
     return (
@@ -315,15 +317,14 @@ export function HealthCard({ personId, date }: { personId: string; date: string 
   const d = r?.days.find((x) => x.date === date)
   if (!r || !d) return null
   const list = kinds(s.units)
-  return (
-    <Card data-health-card>
-      <button type="button" onClick={() => nav('/health')} className="w-full text-left" aria-label="Open Health">
+  const inside = (
+    <>
         <span className="mb-2 flex items-center justify-between">
           <span className="num text-[18px]">Health</span>
-          <Icon name="next" />
+          {!access && <Icon name="next" />}
         </span>
         <span className="grid grid-cols-2 gap-x-3 gap-y-3">
-          {(['steps', 'burned', 'sleepMinutes', 'restingHeart'] as const).map((key) => {
+          {(['steps', 'burned', 'sleepMinutes', 'restingHeart'] as const).filter((key) => !access || access[HEALTH_SHARE[key]]).map((key) => {
             const k = list.find((x) => x.key === key)!
             return (
               <span key={key} className="flex min-w-0 items-center gap-2">
@@ -340,7 +341,17 @@ export function HealthCard({ personId, date }: { personId: string; date: string 
             )
           })}
         </span>
-      </button>
+    </>
+  )
+  return (
+    <Card data-health-card>
+      {access ? (
+        inside
+      ) : (
+        <button type="button" onClick={() => nav('/health')} className="w-full text-left" aria-label="Open Health">
+          {inside}
+        </button>
+      )}
     </Card>
   )
 }

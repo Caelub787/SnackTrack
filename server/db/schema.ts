@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm'
 import { boolean, check, customType, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core'
 import type { Amount, FoodData, Nutrients } from '../../shared/nutrition.ts'
 import type { GoalColors, NutrientGoal, StageKey } from '../../shared/goals.ts'
+import type { Share } from '../../shared/sharing.ts'
 import type { MoveGoals } from '../../shared/health.ts'
 import type { PersonSettings, RecipeItem } from '../../shared/types.ts'
 
@@ -59,6 +60,9 @@ export const people = pgTable(
     photoAt: at('photo_at'),
     timeZone: text('time_zone').notNull().default('America/New_York'),
     settings: jsonb('settings').$type<Partial<PersonSettings>>().notNull().default({}),
+    /** What family can see. A switch that was never touched is not in here, see `readShare`. */
+    share: jsonb('share').$type<Partial<Share>>().notNull().default({}),
+    /** The next three are from before `share`, and nothing reads them now. */
     shareWeight: boolean('share_weight').notNull().default(true),
     shareNotes: boolean('share_notes').notNull().default(true),
     shareDiary: boolean('share_diary').notNull().default(true),

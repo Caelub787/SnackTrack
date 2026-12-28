@@ -7,12 +7,13 @@ import { formatNumber } from '@shared/nutrition.ts'
 import type { FamilyDetail, FamilyMemberCard } from '@shared/types.ts'
 import { ApiError, del, errorText, get, patch, post } from '../api.ts'
 import { Chip } from '../chip/Chip.tsx'
-import { deviceZone, qc, useFamily, useMe, useRefresh, useSettings, waterText } from '../data.ts'
+import { deviceZone, qc, todayIn, useFamily, useMe, usePeople, useRefresh, useSettings, waterText } from '../data.ts'
 import { Icon } from '../icons.tsx'
 import { Alert, Avatar, Bar, Button, Card, Choice, Confirm, Empty, ErrorState, Field, H2, IconButton, Input, Item, LinkButton, Load, Loading, Page, Ring, Sheet, Stagger, toast } from '../ui.tsx'
+import { ShareSwitches } from './sharing.tsx'
 import { DayScreen } from './today.tsx'
 
-export const SHARE_TEXT = 'Everyone in the family can see each other\'s food diary, points, nutrition totals, goals, restrictions, and progress. You can turn off sharing for your weight, notes, or diary in Settings at any time.'
+export const SHARE_TEXT = 'You choose what this family can see. Food, goals, weight, and notes start out shared, and health numbers from Google or Fitbit start out hidden. Pick now, or change it any time in Settings.'
 
 export function Family() {
   const me = useMe()
@@ -132,7 +133,10 @@ function FamilyView({ id }: { id: string }) {
               Send an invite and this page fills up.
             </Empty>
           )}
-          <div className="mt-6 grid gap-3 sm:grid-cols-3">
+          <LinkButton to="/sharing" look="soft" icon="lock" wide className="mt-6">
+            Pick what family can see
+          </LinkButton>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <Button icon="share" onClick={() => setSheet('invite')}>
               Invite people
             </Button>
@@ -180,7 +184,8 @@ function FamilyView({ id }: { id: string }) {
 
 export function MemberCard({ m, onOpen }: { m: FamilyMemberCard; onOpen: () => void }) {
   const s = useSettings()
-  const points = s.points && !(s.calories && m.dailyPoints === null && m.dailyCalories !== null)
+  // Null means it is not shared. If only one of the two is shared, that one shows.
+  const points = m.calories === null || (m.points !== null && s.points && !(s.calories && m.dailyPoints === null && m.dailyCalories !== null))
   const word = points ? 'points' : 'calories'
   const used = points ? m.points : m.calories
   const goal = points ? m.dailyPoints : m.dailyCalories
@@ -198,28 +203,28 @@ export function MemberCard({ m, onOpen }: { m: FamilyMemberCard; onOpen: () => v
             </span>
             <span className="text-dim text-[14px] font-semibold">{[m.isOwner && 'Owner', m.managed && 'No login'].filter(Boolean).join(', ') || 'Member'}</span>
           </span>
-          {m.shareDiary && (
-            <Ring size={74} width={9} color="var(--brand)" value={goal ? used! / goal : 0} label={goal ? `${formatNumber(used!, 0)} of ${goal} ${word}` : `${formatNumber(used!, 0)} ${word}`}>
-              <span className="num text-[18px]">{formatNumber(used!, 0)}</span>
+          {used !== null && (
+            <Ring size={74} width={9} color="var(--brand)" value={goal ? used / goal : 0} label={goal ? `${formatNumber(used, 0)} of ${goal} ${word}` : `${formatNumber(used, 0)} ${word}`}>
+              <span className="num text-[18px]">{formatNumber(used, 0)}</span>
             </Ring>
           )}
         </span>
-        {m.shareDiary ? (
+        {used !== null && <span className="block font-bold">{used === 0 ? 'Nothing logged yet today' : goal ? `${formatNumber(used, 0)} of ${goal} ${word} today` : `${formatNumber(used, 0)} ${word} today`}</span>}
+        {m.waterMl !== null && (
           <span className="block w-full">
-            <span className="block font-bold">
-              {used === 0 ? 'Nothing logged yet today' : goal ? `${formatNumber(used!, 0)} of ${goal} ${word} today` : `${formatNumber(used!, 0)} ${word} today`}
-            </span>
-            <span className="mt-2 mb-1 flex justify-between text-[14px] font-semibold">
+            <span className="mb-1 flex justify-between text-[14px] font-semibold">
               <span>Water</span>
               <span>
-                {waterText(m.waterMl ?? 0, s.units)} of {waterText(m.waterGoalMl, s.units)}
+                {waterText(m.waterMl, s.units)}
+                {m.waterGoalMl !== null && ` of ${waterText(m.waterGoalMl, s.units)}`}
               </span>
             </span>
-            <Bar value={(m.waterMl ?? 0) / (m.waterGoalMl || 1)} color="#5fb4f0" />
+            {m.waterGoalMl !== null && <Bar value={m.waterMl / m.waterGoalMl} color="#5fb4f0" />}
           </span>
-        ) : (
+        )}
+        {used === null && m.waterMl === null && (
           <span className="text-dim flex items-center gap-2 font-semibold">
-            <Icon name="lock" /> Diary is private
+            <Icon name="lock" /> Keeps today's numbers private
           </span>
         )}
         {(diet || avoid.length > 0) && <span className="text-[14px] font-bold">{[diet, avoid.length && `Avoids ${avoid.join(', ')}`].filter(Boolean).join('. ')}</span>}
@@ -451,11 +456,34 @@ export function PersonPage() {
   )
 }
 
+/** Your own day, exactly as the server sends it to your family. */
+export function PreviewPage() {
+  const id = useParams().id!
+  const nav = useNavigate()
+  const p = usePeople().find((x) => x.id === id)
+  if (!p) return <PersonPage />
+  return (
+    <>
+      <div className="mx-auto max-w-6xl px-4 pt-3 lg:px-8">
+        <div className="flex items-center gap-3 rounded-2xl bg-chip-soft px-4 py-2 font-bold text-chip-text">
+          <Icon name="family" />
+          <span className="flex-1">This is what family sees for {p.managed ? p.name : 'you'}.</span>
+          <Button small look="plain" onClick={() => nav('/sharing')}>
+            Change
+          </Button>
+        </div>
+      </div>
+      <DayScreen key={id} personId={id} name={p.name} startDate={todayIn(p.timeZone)} preview />
+    </>
+  )
+}
+
 export function Join() {
   const code = useParams().code!
   const nav = useNavigate()
   const me = useMe()
   const refresh = useRefresh()
+  const [pick, setPick] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const q = useQuery<{ familyId: string; name: string; members: number }>({ queryKey: ['invite', code], queryFn: () => get(`/api/invites/${encodeURIComponent(code)}`) })
@@ -489,6 +517,18 @@ export function Join() {
           <p className="num mb-1 text-[17px]">Before you join</p>
           {SHARE_TEXT}
         </div>
+        {!already && (
+          <Button look="soft" icon="lock" onClick={() => setPick(true)}>
+            Choose what they see
+          </Button>
+        )}
+        <Sheet open={pick} onClose={() => setPick(false)} title="What family can see">
+          <div className="grid gap-4 text-left">
+            {me.managed.length > 0 && <p className="font-semibold">This is for you. Profiles you look after have their own switches in Settings.</p>}
+            <ShareSwitches p={me.person} />
+            <Button onClick={() => setPick(false)}>Done</Button>
+          </div>
+        </Sheet>
         {error && <Alert>{error}</Alert>}
         {already ? (
           <LinkButton to="/family">You are in this family. Open it</LinkButton>

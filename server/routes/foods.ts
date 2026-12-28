@@ -12,7 +12,7 @@ import { offPath, parseOff } from '../food/off.ts'
 import { withPhoto, withPhotos } from '../food/photos.ts'
 import { SourceDown } from '../food/usda.ts'
 import { env } from '../env.ts'
-import { personPhotoUrl, requireFamily, requireManage } from '../lib/access.ts'
+import { familyAccess, isMine, personPhotoUrl, photoFor, requireFamily, requireManage } from '../lib/access.ts'
 import { type AuthUser, requireUser } from '../lib/auth.ts'
 import { badRequest, forbidden, HttpError, notFound } from '../lib/errors.ts'
 import { limit } from '../lib/limits.ts'
@@ -193,7 +193,7 @@ export async function foodRoutes(app: FastifyInstance) {
       db.select().from(s.favorites).where(and(eq(s.favorites.personId, personId), inArray(s.favorites.ref, keys))),
       db.select().from(s.zeroFoods).where(and(eq(s.zeroFoods.personId, personId), inArray(s.zeroFoods.ref, keys))),
       db
-        .selectDistinctOn([s.people.id], { id: s.people.id, name: s.people.name, color: s.people.color, photoAt: s.people.photoAt, diet: s.goals.diet, allergens: s.goals.allergens, custom: s.goals.customIngredients })
+        .selectDistinctOn([s.people.id], { id: s.people.id, p: s.people, diet: s.goals.diet, allergens: s.goals.allergens, custom: s.goals.customIngredients })
         .from(s.people)
         .innerJoin(s.goals, eq(s.goals.personId, s.people.id))
         .leftJoin(s.familyMembers, eq(s.familyMembers.personId, s.people.id))
@@ -209,8 +209,8 @@ export async function foodRoutes(app: FastifyInstance) {
       zero: zero[0]?.zero ?? null,
       warnings: check(me),
       family: folks
-        .filter((p) => p.id !== personId)
-        .map((p) => ({ personId: p.id, name: p.name, color: p.color, photo: personPhotoUrl(p), warnings: check(p) }))
+        .filter((f) => f.id !== personId && (isMine(u, f.p) || familyAccess(f.p).diet))
+        .map((f) => ({ personId: f.id, name: f.p.name, color: f.p.color, photo: isMine(u, f.p) ? personPhotoUrl(f.p) : photoFor(familyAccess(f.p), f.p), warnings: check(f) }))
         .filter((p) => p.warnings.warnings.length > 0),
     }
   })

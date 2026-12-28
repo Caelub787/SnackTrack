@@ -1,5 +1,6 @@
 import type { MoveGoals } from './health.ts'
-import type { Amount, Food, FoodData, FoodPhoto, Nutrients } from './nutrition.ts'
+import type { Share } from './sharing.ts'
+import type { Amount, Food, FoodData, FoodPhoto, NutrientKey, Nutrients } from './nutrition.ts'
 import type { ActivityKey, GoalColors, GoalType, NutrientGoal, Sex, StageKey } from './goals.ts'
 import type { Meal } from './config.ts'
 import type { WarningResult } from './allergens.ts'
@@ -39,9 +40,8 @@ export interface Person {
   photo: string | null
   timeZone: string
   settings: PersonSettings
-  shareWeight: boolean
-  shareNotes: boolean
-  shareDiary: boolean
+  /** What family can see. */
+  share: Share
   familyCanLog: boolean
   /** true for profiles without a login */
   managed: boolean
@@ -154,6 +154,15 @@ export interface GroceryLine {
   byHand: boolean
 }
 
+export interface DayTotals {
+  foods: number
+  points: number
+  /** Foods without points. */
+  unknown: number
+  total: Nutrients
+  /** How many foods do not list each nutrient. */
+  missing: Record<NutrientKey, number>
+}
 export interface Day {
   person: { id: string; name: string; color: number }
   date: string
@@ -162,6 +171,8 @@ export interface Day {
   entries: Entry[]
   /** Planned for this day. The ones in `entries` have the same `planId`. */
   plan?: PlanItem[]
+  /** Only sent when the foods are hidden but some numbers are not. */
+  totals?: DayTotals
   waterMl: number
   note: string | null
   weightKg: number | null
@@ -175,14 +186,12 @@ export interface Day {
   unloaded?: boolean
 }
 
-export interface Access {
+/** What the person looking can see and do. For the person themself, everything is true. */
+export interface Access extends Share {
   /** Can change settings and goals. */
   manage: boolean
   /** Can add and change diary entries. */
   log: boolean
-  diary: boolean
-  weight: boolean
-  notes: boolean
 }
 
 export type LookupResult =
@@ -224,14 +233,14 @@ export interface FamilyMemberCard {
   isOwner: boolean
   isMe: boolean
   mine: boolean
-  shareDiary: boolean
   today: string
+  /** For the numbers and goals below, null means there is none or it is not shared. */
   calories: number | null
   points: number | null
   dailyCalories: number | null
   dailyPoints: number | null
   waterMl: number | null
-  waterGoalMl: number
+  waterGoalMl: number | null
   protected: boolean
   diet: string
   allergens: string[]

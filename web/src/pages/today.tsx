@@ -5,10 +5,11 @@ import type { Meal } from '@shared/config.ts'
 import { dayGoals, goalStatus, type RingKey } from '@shared/goals.ts'
 import { prettyDate } from '@shared/dates.ts'
 import { type Amount, describeAmount, type FoodData, formatNumber, formatNutrient, type NutrientKey, nutrientInfo, nutrientsFor, sumNutrients } from '@shared/nutrition.ts'
-import type { Day, Entry, PlanItem } from '@shared/types.ts'
+import { seesNumbers } from '@shared/sharing.ts'
+import type { Day, DayTotals, Entry, PlanItem } from '@shared/types.ts'
 import { ApiError, del, errorText, patch, post, put } from '../api.ts'
 import { Chip } from '../chip/Chip.tsx'
-import { useMe, addDays, addWater, mealName, MEALS, pointsOf, qc, queueEntries, setWho, target, todayIn, useActive, useDay, usePeople, useRefresh, useSettings, waterText } from '../data.ts'
+import { useMe, addDays, addWater, mealName, MEALS, pointsOf, qc, queueEntries, setWho, target, todayIn, useActive, useDay, usePeople, useRefresh, waterText } from '../data.ts'
 import { AmountPicker, MealPicker, MissingFields, NutritionLabel, PointsTag } from '../food.tsx'
 import { useFun } from '../fun.ts'
 import { EntryThumb } from '../photo.tsx'
@@ -19,7 +20,8 @@ import { unqueue } from '../offline.ts'
 import { buzz, pop } from '../sound.ts'
 import { HealthCard, useHealth, withHealth } from './health.tsx'
 import { addPlanned, PlanItemSheet, PlannedRow } from './plan.tsx'
-import { type DayWithHealth, isMove, RingCenter, ringItems, Rings, RingTiles, standing, top } from '../rings.tsx'
+import { PrivateLine, useShown } from './sharing.tsx'
+import { dayTotals, type DayWithHealth, isMove, RingCenter, ringItems, Rings, RingTiles, standing, top } from '../rings.tsx'
 import { Alert, Avatar, Bar, Button, Card, cx, Empty, ErrorState, Field, H2, IconButton, Item, LinkButton, Loading, NumberInput, Page, partyOnce, Roll, Sheet, Stagger, toast } from '../ui.tsx'
 
 export function Today() {
@@ -28,16 +30,18 @@ export function Today() {
 }
 
 /** One day of one person. Used for your own day and for looking at family. */
-export function DayScreen({ personId, name, startDate, mine }: { personId: string; name: string; startDate: string; mine?: boolean }) {
+export function DayScreen({ personId, name, startDate, mine, preview }: { personId: string; name: string; startDate: string; mine?: boolean; /** Your own day, the way your family gets it. */ preview?: boolean }) {
   const [date, setDate] = useState(target.get().personId === personId || (mine && !target.get().personId) ? (target.get().date ?? startDate) : startDate)
   const [dir, setDir] = useState(0)
-  const q = useDay(personId, date)
+  const q = useDay(personId, date, preview)
+  // Once something is private, a copy from before must not stay on the screen.
+  const closed = q.error instanceof ApiError && q.error.code === 'not_shared'
   const go = (days: number) => {
     setDir(days)
     setDate((d) => addDays(d, days))
   }
   const today = q.data?.today ?? startDate
-  const canLog = !!q.data?.access.log
+  const canLog = !closed && !!q.data?.access.log
   useEffect(() => {
     // Food added from here goes to this person and this day.
     target.set(mine || canLog ? { ...(mine ? {} : { personId, name }), ...(date === today ? {} : { date }) } : {})
@@ -78,16 +82,14 @@ export function DayScreen({ personId, name, startDate, mine }: { personId: strin
             <IconButton icon="next" label="Day after" onClick={() => go(1)} />
           </div>
           <motion.div key={date} initial={{ opacity: 0, x: dir * 40 }} animate={{ opacity: 1, x: 0 }} transition={spring.page}>
-            {q.data ? (
-              <DayBody day={q.data} mine={mine} stale={q.error} />
+            {closed ? (
+              <Empty scene="sign" sign="Private" title="This is private">
+                {errorText(q.error)}
+              </Empty>
+            ) : q.data ? (
+              <DayBody day={q.data} mine={mine} preview={preview} stale={q.error} />
             ) : q.error ? (
-              q.error instanceof ApiError && q.error.code === 'not_shared' ? (
-                <Empty scene="sign" sign="Private" title="This diary is private">
-                  {errorText(q.error)}
-                </Empty>
-              ) : (
-                <ErrorState error={q.error} retry={() => void q.refetch()} />
-              )
+              <ErrorState error={q.error} retry={() => void q.refetch()} />
             ) : (
               <Loading />
             )}
@@ -98,16 +100,16 @@ export function DayScreen({ personId, name, startDate, mine }: { personId: strin
   )
 }
 
-function DayBody({ day: plain, mine, stale }: { day: Day; mine?: boolean; stale: unknown }) {
-  const s = useSettings()
+function DayBody({ day: plain, mine, preview, stale }: { day: Day; mine?: boolean; preview?: boolean; stale: unknown }) {
+  const access = plain.access
+  const s = useShown(access)
   const me = useMe()
-  const linked = !!mine && me.googleReady && plain.access.manage
-  const { data: report } = useHealth(plain.person.id, linked)
+  const linked = me.googleReady && (access.manage ? !!mine : access.move || access.sleep || access.heart)
+  const { data: report } = useHealth(plain.person.id, linked, preview)
   const day = useMemo(() => withHealth(plain, linked ? report : undefined), [plain, linked, report])
   const [edit, setEdit] = useState<string | null>(null)
-  const { total, missing } = sumNutrients(day.entries.map((e) => e.nutrients))
-  const points = day.entries.reduce((t, e) => t + (e.points ?? 0), 0)
-  const unknown = day.entries.filter((e) => e.points === null).length
+  const totals = dayTotals(day)
+  const { total } = totals
   const g = day.goals
   const entry = day.entries.find((e) => e.id === edit)
   const waiting = day.entries.some((e) => e.pending)
@@ -131,8 +133,8 @@ function DayBody({ day: plain, mine, stale }: { day: Day; mine?: boolean; stale:
   const movedKeys = moved.map((i) => i.key).join('-')
   const movedText = moved.length === 1 ? `${moved[0]!.label} goal reached!` : `${moved.length} moving goals reached!`
   useEffect(() => {
-    if (isToday && movedKeys) partyOnce(`${movedKeys}:${day.person.id}:${day.date}`, movedText)
-  }, [isToday, movedKeys, movedText, day.person.id, day.date])
+    if (isToday && movedKeys && access.manage) partyOnce(`${movedKeys}:${day.person.id}:${day.date}`, movedText)
+  }, [isToday, movedKeys, movedText, access.manage, day.person.id, day.date])
 
   return (
     <>
@@ -144,9 +146,11 @@ function DayBody({ day: plain, mine, stale }: { day: Day; mine?: boolean; stale:
       )}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
         <Stagger className="contents gap-4 lg:grid">
-          <Item>
-            <Summary day={day} points={points} calories={total.calories ?? 0} unknown={unknown} missingCal={missing.calories} />
-          </Item>
+          {(s.points || s.calories || ringItems(day, s).length > 0) && (
+            <Item>
+              <Summary day={day} totals={totals} />
+            </Item>
+          )}
           {day.access.log && (
             <Item className={cx('grid gap-2 lg:hidden', me.aiReady ? 'grid-cols-2' : 'grid-cols-3')}>
               <LinkButton to="/scan" icon="scan" className="col-span-full min-h-13 text-[18px]">
@@ -168,18 +172,22 @@ function DayBody({ day: plain, mine, stale }: { day: Day; mine?: boolean; stale:
               </LinkButton>
             </Item>
           )}
-          <Item className="order-2 lg:order-none">
-            <Water day={day} units={s.units} />
-          </Item>
-          {mine && me.googleReady && day.access.manage && (
-            <Item className="order-2 empty:hidden lg:order-none">
-              <HealthCard personId={day.person.id} date={day.date} />
+          {access.water && (
+            <Item className="order-2 lg:order-none">
+              <Water day={day} units={s.units} />
             </Item>
           )}
-          <Item className="order-2 lg:order-none">
-            <Nutrients day={day} total={total} missing={missing} />
-          </Item>
-          {(day.access.notes || mine) && (
+          {linked && (
+            <Item className="order-2 empty:hidden lg:order-none">
+              <HealthCard personId={day.person.id} date={day.date} access={access.manage ? undefined : access} preview={preview} />
+            </Item>
+          )}
+          {access.nutrients && (
+            <Item className="order-2 lg:order-none">
+              <Nutrients day={day} totals={totals} />
+            </Item>
+          )}
+          {access.notes && (access.manage || day.note) && (
             <Item className="order-2 lg:order-none">
               <Note day={day} />
             </Item>
@@ -207,7 +215,14 @@ function DayBody({ day: plain, mine, stale }: { day: Day; mine?: boolean; stale:
               </LinkButton>
             </Item>
           )}
-          {!day.entries.length && !day.access.log ? (
+          <PrivateLine access={access} name={day.person.name} />
+          {!access.foods ? (
+            openPlan(day).length > 0 && MEALS.filter((m) => openPlan(day).some((i) => i.meal === m)).map((m) => (
+              <Item key={m}>
+                <MealCard day={day} meal={m} onEdit={setEdit} />
+              </Item>
+            ))
+          ) : !day.entries.length && !openPlan(day).length && !access.log ? (
             <Empty scene="nap" title="Nothing logged yet">
               Check back a little later.
             </Empty>
@@ -226,12 +241,15 @@ function DayBody({ day: plain, mine, stale }: { day: Day; mine?: boolean; stale:
 }
 
 /* ---------- what is left ---------- */
-function Summary({ day, points, calories, unknown, missingCal }: { day: DayWithHealth; points: number; calories: number; unknown: number; missingCal: number }) {
-  const s = useSettings()
+function Summary({ day, totals }: { day: DayWithHealth; totals: DayTotals }) {
+  const s = useShown(day.access)
+  const { points, unknown } = totals
+  const calories = totals.total.calories ?? 0
+  const missingCal = s.calories ? totals.missing.calories : 0
   const g = day.goals
   const items = ringItems(day, s)
   // With only a calorie goal, that one takes the main spot.
-  const main = items.find((i) => i.key === 'points') ?? items.find((i) => i.key === 'calories')
+  const main = items.find((i) => i.key === 'points') ?? items.find((i) => i.key === 'calories') ?? (s.points || s.calories ? undefined : items[0])
   const [tapped, setTapped] = useState<RingKey | null>(null)
   const active = items.some((i) => i.key === tapped) ? tapped : null
   const now = items.find((i) => i.key === active) ?? main
@@ -251,7 +269,7 @@ function Summary({ day, points, calories, unknown, missingCal }: { day: DayWithH
         </Rings>
         <div className="min-w-0 flex-1">
           <p className="num text-[18px]">{!now ? 'So far' : at && at.over > 0 ? `${formatNumber(at.over, now.digits)} over, and that is okay` : active ? now.label : !now.value ? 'Fresh bag, fresh day' : at && at.fill === 1 ? 'Right on your goal' : 'Looking good'}</p>
-          <p className="text-dim font-semibold">{!now ? (g.goal === 'maintain' ? 'No daily goal set.' : 'Your goal still needs a daily number.') : now.value === null ? (isMove(now.key) ? 'Google has not sent this yet.' : 'No food today lists this.') : `${formatNumber(now.value, now.digits)} of ${formatNumber(top(now.goal), 1)} ${unit}${now.key === 'points' || now.key === 'calories' ? ' used' : ''}`}</p>
+          <p className="text-dim font-semibold">{!now ? (!day.access.goals ? 'Goals are private.' : g.goal === 'maintain' ? 'No daily goal set.' : 'Your goal still needs a daily number.') : now.value === null ? (isMove(now.key) ? 'Google has not sent this yet.' : 'No food today lists this.') : `${formatNumber(now.value, now.digits)} of ${formatNumber(top(now.goal), 1)} ${unit}${now.key === 'points' || now.key === 'calories' ? ' used' : ''}`}</p>
           {!main && !active && mainPoints && s.calories && (
             <p className="mt-1 font-bold">
               <Roll value={calories} /> calories
@@ -263,7 +281,7 @@ function Summary({ day, points, calories, unknown, missingCal }: { day: DayWithH
             </p>
           )}
           {mainPoints && g.weeklyExtraPoints > 0 && <p className="text-dim font-semibold">{weekLeft} weekly extra left</p>}
-          {planned.length > 0 && (
+          {planned.length > 0 && (s.points || s.calories) && (
             <p className="text-dim font-semibold">
               {some && 'At least '}
               {formatNumber(planned.reduce((t, i) => t + ((mainPoints ? i.points : i.nutrients.calories) ?? 0), 0), 0)} more {word} planned
@@ -281,9 +299,9 @@ function Summary({ day, points, calories, unknown, missingCal }: { day: DayWithH
           <RingTiles items={items} active={active} onPick={(i) => setTapped(active === i.key ? null : i.key)} hint="Show it in the middle" />
         </div>
       )}
-      {(unknown > 0 || missingCal > 0) && (
+      {((mainPoints && unknown > 0) || missingCal > 0) && (
         <p className="mt-3 rounded-xl bg-chip-soft px-3 py-2 text-[14px] font-bold text-chip-text">
-          {mainPoints && unknown > 0 ? `${unknown} ${unknown === 1 ? 'food has' : 'foods have'} no points yet. Tap it to fill in what is missing.` : `${missingCal} ${missingCal === 1 ? 'food does' : 'foods do'} not list calories, so this may be low.`}
+          {mainPoints && unknown > 0 ? `${unknown} ${unknown === 1 ? 'food has' : 'foods have'} no points yet.${day.access.log && seesNumbers(day.access) ? ' Tap it to fill in what is missing.' : ''}` : `${missingCal} ${missingCal === 1 ? 'food does' : 'foods do'} not list calories, so this may be low.`}
         </p>
       )}
     </Card>
@@ -291,9 +309,9 @@ function Summary({ day, points, calories, unknown, missingCal }: { day: DayWithH
 }
 
 const MAIN: NutrientKey[] = ['carbs', 'fat', 'protein', 'fiber', 'sugar', 'sodium']
-function Nutrients({ day, total, missing }: { day: Day; total: ReturnType<typeof sumNutrients>['total']; missing: ReturnType<typeof sumNutrients>['missing'] }) {
+function Nutrients({ day, totals: { total, missing, foods } }: { day: Day; totals: DayTotals }) {
   const [all, setAll] = useState(false)
-  const s = useSettings()
+  const s = useShown(day.access)
   const goals = dayGoals(day.goals)
   const colors = new Map(ringItems(day, s).map((i) => [i.key, i.color]))
   const keys = [...new Set([...goals.map((g) => g.key), ...MAIN])].filter((k) => k !== 'calories' || s.calories)
@@ -316,7 +334,7 @@ function Nutrients({ day, total, missing }: { day: Day; total: ReturnType<typeof
               <div className="flex justify-between gap-2 text-[15px]">
                 <span className="font-bold">{n.label.replace('Total ', '').replace('Dietary ', '').replace('Carbohydrate', 'Carbs')}</span>
                 <span className="font-semibold">
-                  {day.entries.length ? formatNutrient(k, v) : `0 ${n.unit}`}
+                  {foods ? formatNutrient(k, v) : `0 ${n.unit}`}
                   {g && <span className="text-dim">{` of ${g.amount}${{ min: '+', max: ' max', target: '', range: ` to ${g.to}` }[g.kind]}`}</span>}
                 </span>
               </div>
@@ -328,7 +346,7 @@ function Nutrients({ day, total, missing }: { day: Day; total: ReturnType<typeof
         })}
       </ul>
       <Sheet open={all} onClose={() => setAll(false)} title="The whole day">
-        <NutritionLabel nutrients={total} caption={`${day.entries.length} ${day.entries.length === 1 ? 'food' : 'foods'} logged`} />
+        <NutritionLabel nutrients={total} noCalories={!day.access.calories} caption={`${foods} ${foods === 1 ? 'food' : 'foods'} logged`} />
         <p className="text-dim mt-3 text-[15px]">Foods that do not list a value are left out of that total.</p>
       </Sheet>
     </Card>
@@ -380,7 +398,7 @@ function Water({ day, units }: { day: Day; units: 'us' | 'metric' }) {
         <div className="flex-1">
           <H2>Water</H2>
           <p className="font-bold" data-water>
-            {waterText(day.waterMl, units)} <span className="font-semibold">of {waterText(goal, units)}</span>
+            {waterText(day.waterMl, units)} {goal > 0 && <span className="font-semibold">of {waterText(goal, units)}</span>}
           </p>
         </div>
         {day.access.log && <IconButton icon="minus" label={`Take away ${waterText(back, units)} of water`} disabled={day.waterMl <= 0} onClick={() => add(-back)} className="bg-card/80" />}
@@ -436,7 +454,7 @@ function Note({ day }: { day: Day }) {
       {day.note && <p className="mt-1 break-words whitespace-pre-wrap">{day.note}</p>}
       <Sheet open={open} onClose={() => setOpen(false)} title="Note for the day">
         {error && <Alert>{error}</Alert>}
-        <Field label="Your note" hint={day.access.manage ? 'Your family can see notes unless you turn that off in Settings.' : undefined}>
+        <Field label="Your note" hint={day.access.manage ? 'Pick if your family can see notes under What family can see in Settings.' : undefined}>
           <textarea className="field min-h-32" maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} />
         </Field>
         <Button
@@ -467,14 +485,16 @@ function Note({ day }: { day: Day }) {
 /** Planned for this day and not in the diary yet. */
 const openPlan = (day: Day) => (day.plan ?? []).filter((p) => !day.entries.some((e) => e.planId === p.id)).map((p) => ({ ...p, done: false }))
 function MealCard({ day, meal, onEdit }: { day: Day; meal: Meal; onEdit: (id: string) => void }) {
-  const s = useSettings()
+  const s = useShown(day.access)
+  // A planned food is copied into the diary from here, so all of its numbers are needed.
+  const canPlan = day.access.log && seesNumbers(day.access)
   const nav = useNavigate()
   const list = day.entries.filter((e) => e.meal === meal)
   const pts = list.reduce((t, e) => t + (e.points ?? 0), 0)
   const { total: sum, missing } = sumNutrients(list.map((e) => e.nutrients))
   const cal = sum.calories
   // Carbs at each meal matter most with diabetes.
-  const carbs = day.goals.diet === 'diabetic' && (sum.carbs === null ? 'carbs not listed' : `${formatNumber(sum.carbs, 0)} g carbs${missing.carbs ? ', some not listed' : ''}`)
+  const carbs = day.access.nutrients && day.goals.diet === 'diabetic' && (sum.carbs === null ? 'carbs not listed' : `${formatNumber(sum.carbs, 0)} g carbs${missing.carbs ? ', some not listed' : ''}`)
   const planned = openPlan(day).filter((i) => i.meal === meal)
   const [open, setOpen] = useState<PlanItem | null>(null)
   const [busy, setBusy] = useState(false)
@@ -518,10 +538,10 @@ function MealCard({ day, meal, onEdit }: { day: Day; meal: Meal; onEdit: (id: st
         <>
           <ul className={cx(list.length > 0 && 'border-line border-t border-dashed')}>
             {planned.map((i) => (
-              <PlannedRow key={i.id} item={i} label="Planned" onOpen={day.access.log ? () => setOpen(i) : undefined} onAdd={day.access.log && day.date <= day.today ? () => addPlanned(day.person.id, [i]) : undefined} />
+              <PlannedRow key={i.id} item={i} label="Planned" onOpen={canPlan ? () => setOpen(i) : undefined} onAdd={canPlan && day.date <= day.today ? () => addPlanned(day.person.id, [i]) : undefined} />
             ))}
           </ul>
-          {planned.length > 1 && day.access.log && day.date <= day.today && (
+          {planned.length > 1 && canPlan && day.date <= day.today && (
             <div className="px-4 pt-1 pb-2">
               <Button wide small look="soft" icon="plus" onClick={() => addPlanned(day.person.id, planned)}>
                 Add all {planned.length} planned
@@ -534,9 +554,11 @@ function MealCard({ day, meal, onEdit }: { day: Day; meal: Meal; onEdit: (id: st
       {!list.length && !planned.length && day.access.log && (
         <div className="flex items-center gap-2 px-4 pb-2">
           <p className="text-dim flex-1 font-semibold">Nothing here yet.</p>
-          <Button small look="plain" icon="copy" busy={busy} onClick={() => void copy()} aria-label={`Copy ${meal} from the day before`}>
-            {day.date === day.today ? 'Same as yesterday' : 'Same as day before'}
-          </Button>
+          {day.access.past && (
+            <Button small look="plain" icon="copy" busy={busy} onClick={() => void copy()} aria-label={`Copy ${meal} from the day before`}>
+              {day.date === day.today ? 'Same as yesterday' : 'Same as day before'}
+            </Button>
+          )}
         </div>
       )}
     </Card>
@@ -575,7 +597,7 @@ async function removeEntry(e: Entry, day: Day, refresh: ReturnType<typeof useRef
 }
 
 function EntryRow({ entry: e, day, onEdit }: { entry: Entry; day: Day; onEdit: () => void }) {
-  const s = useSettings()
+  const s = useShown(day.access)
   const x = useMotionValue(0)
   const show = useTransform(x, [-90, -20, 0], [1, 0.4, 0])
   const refresh = useRefresh()
@@ -617,7 +639,7 @@ function EntryRow({ entry: e, day, onEdit }: { entry: Entry; day: Day; onEdit: (
 
 /** Changes one thing in the diary. The product itself is never touched. */
 function EntrySheet({ entry: e, day, onClose }: { entry: Entry; day: Day; onClose: () => void }) {
-  const s = useSettings()
+  const s = useShown(day.access)
   const refresh = useRefresh()
   const nav = useNavigate()
   const [amount, setAmount] = useState<Amount | null>(e.amount)
@@ -629,13 +651,16 @@ function EntrySheet({ entry: e, day, onClose }: { entry: Entry; day: Day; onClos
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const n = food && amount && amount.qty > 0 ? nutrientsFor(food, amount) : food ? null : quick
-  const points = mode === 'manual' ? typed : pointsOf(n, mode === 'zero')
+  // The saved points are right until something changes. Working them out needs every number.
+  const points = !seesNumbers(day.access) ? (amount === e.amount ? e.points : null) : mode === 'manual' ? typed : pointsOf(n, mode === 'zero')
   const can = day.access.log && !e.pending
+  // With some numbers hidden, only the meal and the amount can change.
+  const full = can && seesNumbers(day.access)
   const save = async () => {
     setBusy(true)
     setError('')
     try {
-      await patch(`/api/entries/${e.id}`, { meal, pointsMode: mode, points: mode === 'manual' ? typed : undefined, ...(food && amount ? { amount, food } : { nutrients: quick }) })
+      await patch(`/api/entries/${e.id}`, full ? { meal, pointsMode: mode, points: mode === 'manual' ? typed : undefined, ...(food && amount ? { amount, food } : { nutrients: quick }) } : { meal, ...(food && amount && { amount }) })
       await refresh('day', 'family', 'progress')
       onClose()
     } catch (err) {
@@ -650,7 +675,7 @@ function EntrySheet({ entry: e, day, onClose }: { entry: Entry; day: Day; onClos
       {e.pending && <Alert look="info">This is waiting to be sent. You can change it after that, or remove it now.</Alert>}
       <div className="grid gap-4">
         {can && food && amount && <AmountPicker food={food} value={amount} onChange={setAmount} />}
-        {can && !food && s.calories && (
+        {full && !food && s.calories && (
           <Field label="Calories">
             <NumberInput value={quick.calories} onChange={(v) => setQuick({ ...quick, calories: v })} />
           </Field>
@@ -660,7 +685,7 @@ function EntrySheet({ entry: e, day, onClose }: { entry: Entry; day: Day; onClos
           <div className="flex items-center gap-3">
             <PointsTag points={points} big />
             <p className="text-dim flex-1 text-[15px] font-semibold">{mode === 'manual' ? 'Points you typed in' : mode === 'zero' ? 'On your zero point list' : 'Estimated points'}</p>
-            {can &&
+            {full &&
               (mode === 'manual' ? (
                 <Button small look="plain" onClick={() => setMode('auto')}>
                   Work it out
@@ -672,12 +697,12 @@ function EntrySheet({ entry: e, day, onClose }: { entry: Entry; day: Day; onClos
               ))}
           </div>
         )}
-        {can && mode === 'manual' && (
+        {full && mode === 'manual' && (
           <Field label="Points">
             <NumberInput inputMode="numeric" value={typed} onChange={(v) => setTyped(v === null ? null : Math.round(v))} />
           </Field>
         )}
-        {can && s.points && mode === 'auto' && food && amount && n && (
+        {full && s.points && mode === 'auto' && food && amount && n && (
           <MissingFields nutrients={n} amountText={describeAmount(amount, food)} onFill={(k, v) => {
             const f = nutrientsFor({ ...food, nutrients: { ...food.nutrients, calories: 1 } }, amount)!.calories!
             setFood({ ...food, nutrients: { ...food.nutrients, [k]: v === null ? null : v / f } })
@@ -688,7 +713,8 @@ function EntrySheet({ entry: e, day, onClose }: { entry: Entry; day: Day; onClos
             Save
           </Button>
         )}
-        {n && <NutritionLabel food={food ?? undefined} amount={amount ?? undefined} nutrients={n} caption={food ? undefined : 'Added by hand'} />}
+        {!day.access.nutrients && s.calories && n?.calories != null && <p className="font-bold">{formatNumber(n.calories, 0)} calories</p>}
+        {day.access.nutrients && n && <NutritionLabel noCalories={!day.access.calories} food={food ?? undefined} amount={amount ?? undefined} nutrients={n} caption={food ? undefined : 'Added by hand'} />}
         <div className="grid grid-cols-2 gap-3">
           {e.ref && !e.ref.startsWith('recipe:') && (
             <Button look="soft" onClick={() => nav(`/food/${e.ref}`)}>

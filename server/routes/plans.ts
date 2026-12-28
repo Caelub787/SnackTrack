@@ -9,7 +9,7 @@ import { calcPoints } from '../../shared/points.ts'
 import type { GroceryLine, Plan, PlanItem, Recipe } from '../../shared/types.ts'
 import { db, schema as s } from '../db/index.ts'
 import { photosForRefs } from '../food/photos.ts'
-import { getAccess, loadGoals, requireLog, requireManage, viewGoals } from '../lib/access.ts'
+import { getAccess, loadGoals, maskPlan, requireLog, requireManage, viewGoals } from '../lib/access.ts'
 import { type AuthUser, requireUser } from '../lib/auth.ts'
 import { badRequest, forbidden, HttpError, notFound } from '../lib/errors.ts'
 import { amount, day, foodCore, meal, optTxt, parse, ref, txt, uuid } from '../lib/validate.ts'
@@ -67,16 +67,18 @@ export async function planRoutes(app: FastifyInstance) {
   app.get('/api/people/:id/plan', async (req): Promise<Plan> => {
     const u = requireUser(req)
     const { person, access } = await getAccess(u, parse(idParam, req.params).id)
-    if (!access.diary) throw new HttpError(403, 'not_shared', `${person.name} keeps their diary private.`)
+    if (!access.plan) throw new HttpError(403, 'not_shared', `${person.name} keeps their meal plan private.`)
     const { from, days } = parse(z.object({ from: day, days: z.coerce.number().int().min(1).max(31).default(7) }), req.query)
     const [items, g] = await Promise.all([planFor(u, person.id, from, addDays(from, days - 1)), loadGoals(person.id)])
     const { goals } = viewGoals(g, person, access)
-    return { today: todayIn(person.timeZone), dailyPoints: goals.dailyPoints, dailyCalories: goals.dailyCalories, items }
+    const today = todayIn(person.timeZone)
+    return { today, dailyPoints: goals.dailyPoints, dailyCalories: goals.dailyCalories, items: items.filter((i) => access.past || i.date >= today).map((i) => maskPlan(i, access)) }
   })
 
   app.post('/api/people/:id/plan', async (req) => {
     const u = requireUser(req)
-    const { person } = await requireLog(u, parse(idParam, req.params).id)
+    const { person, access } = await requireLog(u, parse(idParam, req.params).id)
+    if (!access.plan) throw forbidden(`${person.name} keeps their meal plan private.`)
     const b = parse(z.object({ items: z.array(itemInput).min(1, 'Pick a food first.').max(60), dates: z.array(day).min(1, 'Pick at least one day.').max(14), meal }), req.body)
     for (const i of b.items) checkAmount(i.food, i.amount, i.name)
     const today = todayIn(person.timeZone)
@@ -95,16 +97,17 @@ export async function planRoutes(app: FastifyInstance) {
     const [p] = await db.select().from(s.plans).where(eq(s.plans.id, parse(idParam, req.params).id))
     if (!p) throw notFound('That planned food')
     const { access } = await getAccess(u, p.personId)
-    if (!access.log) throw access.diary ? forbidden('You can look at this plan but not change it.') : notFound('That planned food')
-    return { u, p }
+    if (!access.plan) throw notFound('That planned food')
+    if (!access.log) throw forbidden('You can look at this plan but not change it.')
+    return { u, p, access }
   }
   app.patch('/api/plan/:id', async (req) => {
-    const { u, p } = await findPlan(req)
+    const { u, p, access } = await findPlan(req)
     const b = parse(z.object({ date: day.optional(), meal: meal.optional(), amount: amount.optional() }), req.body)
     if (b.amount) checkAmount(p.food, b.amount, p.name)
     const rows = await db.update(s.plans).set({ date: b.date ?? p.date, meal: b.meal ?? p.meal, amount: b.amount ?? p.amount }).where(eq(s.plans.id, p.id)).returning()
     if (!rows.length) throw notFound('That planned food')
-    return (await toItems(u, rows))[0]
+    return maskPlan((await toItems(u, rows))[0]!, access)
   })
   app.delete('/api/plan/:id', async (req) => {
     const { p } = await findPlan(req)

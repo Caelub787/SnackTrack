@@ -6,10 +6,11 @@ import { DOCTOR_TEXT, kgToLb, lbToKg } from '@shared/goals.ts'
 import { eatenAndBurned, type HealthReport } from '@shared/health.ts'
 import { formatNumber } from '@shared/nutrition.ts'
 import type { Progress as Data } from '@shared/types.ts'
-import { errorText, get, put } from '../api.ts'
+import { ApiError, errorText, get, put } from '../api.ts'
 import { TimeChart } from '../chart.tsx'
 import { todayIn, useActive, useMe, useRefresh, useSettings } from '../data.ts'
 import { useHealth } from './health.tsx'
+import { useShown } from './sharing.tsx'
 import { DatePicker } from '../food.tsx'
 import { Alert, Button, Card, Choice, Empty, Field, H2, Item, LinkButton, Load, NumberInput, Page, party, Sheet, Stagger, toast } from '../ui.tsx'
 
@@ -31,13 +32,20 @@ export function Progress() {
       <div className="mb-4 max-w-md">
         <Choice label="How far back" value={days} onChange={setDays} options={[{ key: '14', label: '2 weeks' }, { key: '30', label: '30 days' }, { key: '90', label: '90 days' }, { key: '365', label: 'Year' }]} />
       </div>
-      <Load q={q}>{(d) => <Body d={d} mine={d.access.manage} />}</Load>
+      {q.error instanceof ApiError && q.error.code === 'not_shared' ? (
+        <Empty scene="sign" sign="Private" title="This is private">
+          {errorText(q.error)}
+        </Empty>
+      ) : (
+        <Load q={q}>{(d) => <Body d={d} mine={d.access.manage} />}</Load>
+      )}
     </Page>
   )
 }
 
 function Body({ d, mine }: { d: Data; mine: boolean }) {
-  const s = useSettings()
+  const s = useShown(d.access)
+  const food = d.access.past && (d.access.points || d.access.calories)
   const [add, setAdd] = useState(false)
   const active = useActive()
   const { googleReady } = useMe()
@@ -100,10 +108,10 @@ function Body({ d, mine }: { d: Data; mine: boolean }) {
           <Alert look="info">{DOCTOR_TEXT}</Alert>
         </Item>
       )}
-      {!d.access.diary ? (
+      {!food ? (
         <Item>
           <Card>
-            <p className="font-semibold">{d.person.name} keeps their diary private.</p>
+            <p className="font-semibold">{d.person.name} keeps their food charts private.</p>
           </Card>
         </Item>
       ) : !logged.length ? (
